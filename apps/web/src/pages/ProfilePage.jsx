@@ -1,26 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet';
 import { Link, useNavigate } from 'react-router-dom';
-import { History, LogOut, RefreshCw, Send, ShieldCheck, Wallet, ShoppingCart, Archive, MessageSquare, ChevronRight, Settings } from 'lucide-react';
+import { LogOut, RefreshCw, Send, ShieldCheck, Wallet, ShoppingCart, Archive, MessageSquare, ChevronRight } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import AppShell, { money } from '@/components/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
-import { toast } from '@/hooks/use-toast';
+
 
 const ProfilePage = () => {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const [refreshing, setRefreshing] = useState(false);
-    const [recentTransactions, setRecentTransactions] = useState([]);
 
     const load = async () => {
         setRefreshing(true);
         try {
             await pb.collection('users').authRefresh();
-            const txs = await pb.collection('transactions').getFullList({ filter: pb.filter('owner = {:id}', { id: user.id }), sort: '-created', perPage: 5 });
-            setRecentTransactions(txs);
         } catch {
-            toast({ title: 'Failed to refresh', variant: 'destructive' });
+            // ignore refresh errors silently
         } finally {
             setRefreshing(false);
         }
@@ -82,26 +79,6 @@ const ProfilePage = () => {
                             <ChevronRight className="h-4 w-4 text-muted-foreground" />
                         </Link>
                     ))}
-                </div>
-
-                {/* Recent Transactions */}
-                <div className="rounded-2xl border border-border bg-white p-3">
-                    <p className="mb-2 text-sm font-semibold">Recent Activity</p>
-                    {recentTransactions.length === 0 ? (
-                        <p className="py-4 text-center text-xs text-muted-foreground">No recent activity.</p>
-                    ) : (
-                        <div className="space-y-2">
-                            {recentTransactions.map((tx) => (
-                                <div key={tx.id} className="flex items-center justify-between text-xs">
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate font-medium capitalize">{tx.type?.replace(/_/g, ' ')}</p>
-                                        <p className="text-muted-foreground truncate">{tx.reason || '—'}</p>
-                                    </div>
-                                    <span className="ml-2 font-bold text-primary">{money(tx.amount)}</span>
-                                </div>
-                            ))}
-                        </div>
-                    )}
                 </div>
 
                 {/* Invite Code */}
