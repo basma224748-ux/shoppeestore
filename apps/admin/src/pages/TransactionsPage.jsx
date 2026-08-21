@@ -19,7 +19,11 @@ const TransactionsPage = () => {
 		setLoading(false);
 	}, []);
 
-	useEffect(() => { load(); }, [load]);
+	useEffect(() => {
+		load();
+		const unsubscribe = pb.collection('transactions').subscribe('*', () => load());
+		return () => { unsubscribe.then?.(fn => fn()); };
+	}, [load]);
 
 	const filtered = transactions.filter((t) => {
 		const q = search.toLowerCase();

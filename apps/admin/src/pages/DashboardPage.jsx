@@ -45,7 +45,13 @@ const DashboardPage = () => {
 		}
 	};
 
-	useEffect(() => { load(); }, []);
+	useEffect(() => {
+		load();
+		const subs = ['users','orders','withdrawals','repurchases','transactions'].map(col =>
+			pb.collection(col).subscribe('*', () => load())
+		);
+		return () => subs.forEach(s => s.then?.(fn => fn()));
+	}, []);
 
 	if (loading) {
 		return <AdminLayout><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[...Array(8)].map((_, i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-white" />)}</div></AdminLayout>;

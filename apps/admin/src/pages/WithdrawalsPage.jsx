@@ -36,7 +36,11 @@ const WithdrawalsPage = () => {
 		setLoading(false);
 	}, []);
 
-	useEffect(() => { load(); }, [load]);
+	useEffect(() => {
+		load();
+		const unsubscribe = pb.collection('withdrawals').subscribe('*', () => load());
+		return () => { unsubscribe.then?.(fn => fn()); };
+	}, [load]);
 
 	const approve = async (id) => {
 		try {

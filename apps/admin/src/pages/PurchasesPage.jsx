@@ -20,7 +20,11 @@ const PurchasesPage = () => {
 		setLoading(false);
 	}, []);
 
-	useEffect(() => { load(); }, [load]);
+	useEffect(() => {
+		load();
+		const unsubscribe = pb.collection('orders').subscribe('*', () => load());
+		return () => { unsubscribe.then?.(fn => fn()); };
+	}, [load]);
 
 	const updateStatus = async (orderId, status) => {
 		try {

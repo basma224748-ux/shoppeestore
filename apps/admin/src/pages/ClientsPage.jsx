@@ -23,7 +23,12 @@ const ClientsPage = () => {
 		setLoading(false);
 	}, []);
 
-	useEffect(() => { load(); }, [load]);
+	useEffect(() => {
+		load();
+		const unsub1 = pb.collection('users').subscribe('*', () => load());
+		const unsub2 = pb.collection('transactions').subscribe('*', () => { if (selectedClient) loadClientHistory(selectedClient); });
+		return () => { unsub1.then?.(fn => fn()); unsub2.then?.(fn => fn()); };
+	}, [load, selectedClient]);
 
 	const loadClientHistory = async (userId) => {
 		setSelectedClient(userId);
