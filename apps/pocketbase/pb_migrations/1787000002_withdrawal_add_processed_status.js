@@ -3,18 +3,31 @@
 migrate(
     (app) => {
         const withdrawals = app.findCollectionByNameOrId("withdrawals");
-        const statusField = withdrawals.fields.findByName("status");
-        if (statusField && !statusField.values.includes("processed")) {
-            statusField.values.push("processed");
-            app.save(withdrawals);
-        }
+
+        // Remove old status field and re-add with 'processed' included
+        withdrawals.fields.remove("status");
+        withdrawals.fields.add(
+            new SelectField({
+                name: "status",
+                maxSelect: 1,
+                values: ["pending", "approved", "rejected", "processed"],
+            })
+        );
+
+        app.save(withdrawals);
     },
     (app) => {
         const withdrawals = app.findCollectionByNameOrId("withdrawals");
-        const statusField = withdrawals.fields.findByName("status");
-        if (statusField) {
-            statusField.values = statusField.values.filter(v => v !== "processed");
-            app.save(withdrawals);
-        }
+
+        withdrawals.fields.remove("status");
+        withdrawals.fields.add(
+            new SelectField({
+                name: "status",
+                maxSelect: 1,
+                values: ["pending", "approved", "rejected"],
+            })
+        );
+
+        app.save(withdrawals);
     },
 );
