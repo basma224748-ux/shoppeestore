@@ -68,12 +68,12 @@ const DashboardPage = () => {
 					</div>
 				</div>
 
-				{/* Stats grid */}
+				{/* Stats grid — Vault, Points, Purchases */}
 				<div className="grid grid-cols-3 gap-2">
 					{[
-						[WalletCards, 'Wallet', money(user?.balance)],
 						[Archive, 'Vault', money(user?.vault)],
 						[Ticket, 'Points', `${user?.points || 0}`],
+						[ShoppingCart, 'Purchases', `${data.orders.length}`],
 					].map(([Icon, label, value]) => (
 						<div key={label} className="rounded-xl bg-white border border-border p-3 text-center">
 							<Icon className="mx-auto h-5 w-5 text-primary" />
@@ -87,10 +87,10 @@ const DashboardPage = () => {
 				<div className="grid grid-cols-2 gap-2">
 					<div className="rounded-xl bg-white border border-border p-3">
 						<div className="flex items-center justify-between">
-							<span className="text-xs text-muted-foreground">Purchases</span>
-							<ShoppingCart className="h-4 w-4 text-primary" />
+							<span className="text-xs text-muted-foreground">Balance</span>
+							<WalletCards className="h-4 w-4 text-primary" />
 						</div>
-						<p className="mt-1 text-lg font-extrabold">{data.orders.length}</p>
+						<p className="mt-1 text-lg font-extrabold">{money(user?.balance)}</p>
 					</div>
 					<div className="rounded-xl bg-white border border-border p-3">
 						<div className="flex items-center justify-between">
@@ -118,26 +118,6 @@ const DashboardPage = () => {
 							<ChevronRight className="h-4 w-4 text-muted-foreground" />
 						</Link>
 					))}
-				</div>
-
-				{/* Recent Transactions */}
-				<div className="rounded-2xl border border-border bg-white p-3">
-					<p className="mb-2 text-sm font-semibold">Recent Transactions</p>
-					{data.transactions.length === 0 ? (
-						<p className="py-4 text-center text-xs text-muted-foreground">No transactions yet.</p>
-					) : (
-						<div className="space-y-2">
-							{data.transactions.slice(0, 5).map((tx) => (
-								<div key={tx.id} className="flex items-center justify-between text-xs">
-									<div className="min-w-0 flex-1">
-										<p className="truncate font-medium">{tx.type}</p>
-										<p className="text-muted-foreground truncate">{tx.reason || '—'}</p>
-									</div>
-									<span className="ml-2 font-bold text-primary">{money(tx.amount)}</span>
-								</div>
-							))}
-						</div>
-					)}
 				</div>
 
 				{/* Customer Care */}
