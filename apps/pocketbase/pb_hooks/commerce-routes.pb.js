@@ -524,7 +524,7 @@ routerAdd("POST", "/api/validate-invite", function(e) {
     if (!code) return e.json(200, { valid: false });
     var invitation = null;
     try { invitation = $app.findFirstRecordByData("invitations", "code", code); } catch(ex) { /* noop */ }
-    var valid = invitation && !invitation.getBool("used");
+    var valid = !!(invitation && !invitation.getBool("used"));
     if (valid) {
         var expiresAt = invitation.getString("expiresAt");
         if (expiresAt && Date.parse(expiresAt) <= Date.now()) valid = false;
