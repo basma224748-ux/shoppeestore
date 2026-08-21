@@ -86,6 +86,7 @@ routerAdd("POST", "/api/admin/manage", function(e) {
             var inv = new Record(txApp.findCollectionByNameOrId("invitations"));
             var code = "ADMIN" + $security.randomStringWithAlphabet(8, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789");
             inv.set("code", code); inv.set("used", false); inv.set("adminId", admin.id);
+            inv.set("expiresAt", new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString());
             txApp.save(inv);
             result = { id: admin.id, code: code };
         });
@@ -271,38 +272,46 @@ routerAdd("POST", "/api/commerce/checkout", function(e) {
         seen[normalized[i].product.id] = true;
         total += normalized[i].dbPrice * normalized[i].qty;
     }
-    var user = $app.findRecordById("users", e.auth.id);
-    if (user.getFloat("balance") < total) throw new BadRequestError("Insufficient balance");
     var txId = $security.randomString(32);
-    var createdOrders = [];
-    var prevBal = user.getFloat("balance");
+    var result = null;
     try {
-        for (var i = 0; i < normalized.length; i++) {
-            var pkey = e.auth.id + "_" + normalized[i].product.id;
-            var dup = null;
-            try { dup = $app.findFirstRecordByData("orders", "purchaseKey", pkey); } catch(ex) { /* noop */ }
-            if (dup) throw new BadRequestError("Product already purchased");
-            var order = new Record($app.findCollectionByNameOrId("orders"));
-            order.set("owner", e.auth.id); order.set("product", normalized[i].product.id);
-            order.set("titleSnapshot", normalized[i].product.getString("title"));
-            order.set("imageSnapshot", normalized[i].product.getString("image"));
-            order.set("qty", normalized[i].qty); order.set("total", normalized[i].dbPrice * normalized[i].qty);
-            order.set("status", "pending"); order.set("purchaseKey", pkey); order.set("transactionId", txId);
-            $app.saveNoValidate(order); createdOrders.push(order);
-        }
-        user.set("balance", prevBal - total); $app.saveNoValidate(user);
-        var tx = new Record($app.findCollectionByNameOrId("transactions"));
-        tx.set("owner", e.auth.id); tx.set("type", "purchase"); tx.set("amount", total);
-        tx.set("previousValue", prevBal); tx.set("newValue", prevBal - total);
-        tx.set("status", "complete"); tx.set("transactionId", txId);
-        $app.saveNoValidate(tx);
+        $app.runInTransaction(function(txApp) {
+            var user = txApp.findRecordById("users", e.auth.id);
+            var prevBal = user.getFloat("balance");
+            if (prevBal < total) throw new BadRequestError("Insufficient balance");
+            var createdOrders = [];
+            try {
+                for (var i = 0; i < normalized.length; i++) {
+                    var pkey = e.auth.id + "_" + normalized[i].product.id;
+                    var dup = null;
+                    try { dup = txApp.findFirstRecordByData("orders", "purchaseKey", pkey); } catch(ex) { /* noop */ }
+                    if (dup) throw new BadRequestError("Product already purchased");
+                    var order = new Record(txApp.findCollectionByNameOrId("orders"));
+                    order.set("owner", e.auth.id); order.set("product", normalized[i].product.id);
+                    order.set("titleSnapshot", normalized[i].product.getString("title"));
+                    order.set("imageSnapshot", normalized[i].product.getString("image"));
+                    order.set("qty", normalized[i].qty); order.set("total", normalized[i].dbPrice * normalized[i].qty);
+                    order.set("status", "pending"); order.set("purchaseKey", pkey); order.set("transactionId", txId);
+                    txApp.saveNoValidate(order); createdOrders.push(order);
+                }
+                user.set("balance", prevBal - total); txApp.saveNoValidate(user);
+                var tx = new Record(txApp.findCollectionByNameOrId("transactions"));
+                tx.set("owner", e.auth.id); tx.set("type", "purchase"); tx.set("amount", total);
+                tx.set("previousValue", prevBal); tx.set("newValue", prevBal - total);
+                tx.set("status", "complete"); tx.set("transactionId", txId);
+                txApp.saveNoValidate(tx);
+            } catch(innerErr) {
+                for (var j = 0; j < createdOrders.length; j++) {
+                    try { txApp.delete(createdOrders[j]); } catch(ex) { /* ignore */ }
+                }
+                throw innerErr;
+            }
+            result = { transactionId: txId, total: total };
+        });
     } catch(err) {
-        for (var i = 0; i < createdOrders.length; i++) {
-            try { $app.delete(createdOrders[i]); } catch(ex) { /* ignore */ }
-        }
         throw new BadRequestError("Checkout failed: " + String(err.message || err));
     }
-    return e.json(200, { transactionId: txId, total: total });
+    return e.json(200, result);
 });
 
 // ─── Public: Store status (for customers) ───
@@ -332,28 +341,34 @@ routerAdd("POST", "/api/admin/withdrawals/process", function(e) {
         throw new ForbiddenError("Customer is outside your assignment");
     }
     var amount = withdrawal.getFloat("amount");
-    var prevBal = owner.getFloat("balance");
-    if (prevBal < amount) throw new BadRequestError("Customer has insufficient balance");
-    var nextBal = prevBal - amount;
     var txId = $security.randomString(32);
-    owner.set("balance", nextBal);
-    $app.saveNoValidate(owner);
-    withdrawal.set("status", "processed");
-    $app.saveNoValidate(withdrawal);
+    var result = null;
     try {
-        var tx = new Record($app.findCollectionByNameOrId("transactions"));
-        tx.set("owner", ownerId);
-        tx.set("admin", e.auth.id);
-        tx.set("type", "withdrawal");
-        tx.set("amount", amount);
-        tx.set("previousValue", prevBal);
-        tx.set("newValue", nextBal);
-        tx.set("reason", "Withdrawal processed");
-        tx.set("status", "complete");
-        tx.set("transactionId", txId);
-        $app.saveNoValidate(tx);
-    } catch(ex) { console.error("Withdrawal tx failed:", String(ex)); }
-    return e.json(200, { id: withdrawal.id, balance: nextBal, previousBalance: prevBal, change: -amount, transactionId: txId });
+        $app.runInTransaction(function(txApp) {
+            var freshOwner = txApp.findRecordById("users", ownerId);
+            var prevBal = freshOwner.getFloat("balance");
+            if (prevBal < amount) throw new BadRequestError("Customer has insufficient balance");
+            var nextBal = prevBal - amount;
+            freshOwner.set("balance", nextBal);
+            txApp.saveNoValidate(freshOwner);
+            var freshW = txApp.findRecordById("withdrawals", withdrawalId);
+            freshW.set("status", "processed");
+            txApp.saveNoValidate(freshW);
+            var tx = new Record(txApp.findCollectionByNameOrId("transactions"));
+            tx.set("owner", ownerId);
+            tx.set("admin", e.auth.id);
+            tx.set("type", "withdrawal");
+            tx.set("amount", amount);
+            tx.set("previousValue", prevBal);
+            tx.set("newValue", nextBal);
+            tx.set("reason", "Withdrawal processed");
+            tx.set("status", "complete");
+            tx.set("transactionId", txId);
+            txApp.saveNoValidate(tx);
+            result = { id: freshW.id, balance: nextBal, previousBalance: prevBal, change: -amount, transactionId: txId };
+        });
+    } catch(ex) { throw new BadRequestError("Withdrawal processing failed: " + String(ex.message || ex)); }
+    return e.json(200, result);
 });
 
 // ─── Customer Care ───
@@ -427,16 +442,19 @@ routerAdd("GET", "/api/admin/reports", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
     var isAdmin = e.auth.getString("role") === "MAIN_ADMIN";
     try {
-        var orders = $app.findAllRecords("orders");
-        var withdrawals = $app.findAllRecords("withdrawals");
-        var repurchases = $app.findAllRecords("repurchases");
-        var users = $app.findAllRecords("users");
-        if (!isAdmin) {
-            users = users.filter(function(u) { return u.getString("adminId") === e.auth.id; });
-            var ids = new Set(users.map(function(u) { return u.id; }));
-            orders = orders.filter(function(o) { return ids.has(o.getString("owner")); });
-            withdrawals = withdrawals.filter(function(w) { return ids.has(w.getString("owner")); });
-            repurchases = repurchases.filter(function(r) { return ids.has(r.getString("owner")); });
+        // Use findRecordsByFilter with scope limits instead of findAllRecords to avoid memory blowup
+        var PAGE_LIMIT = 10000;
+        var users, orders, withdrawals, repurchases;
+        if (isAdmin) {
+            users = $app.findRecordsByFilter("users", "", "-created", PAGE_LIMIT);
+            orders = $app.findRecordsByFilter("orders", "", "-created", PAGE_LIMIT);
+            withdrawals = $app.findRecordsByFilter("withdrawals", "", "-created", PAGE_LIMIT);
+            repurchases = $app.findRecordsByFilter("repurchases", "", "-created", PAGE_LIMIT);
+        } else {
+            users = $app.findRecordsByFilter("users", "adminId = {:aid}", "-created", PAGE_LIMIT, 0, { aid: e.auth.id });
+            orders = $app.findRecordsByFilter("orders", "owner IN {:uids}", "-created", PAGE_LIMIT, 0, { uids: users.map(function(u){return u.id;}) });
+            withdrawals = $app.findRecordsByFilter("withdrawals", "owner IN {:uids}", "-created", PAGE_LIMIT, 0, { uids: users.map(function(u){return u.id;}) });
+            repurchases = $app.findRecordsByFilter("repurchases", "owner IN {:uids}", "-created", PAGE_LIMIT, 0, { uids: users.map(function(u){return u.id;}) });
         }
         var customers = users.filter(function(u) { return !u.getBool("isAdmin"); });
         var admins = users.filter(function(u) { return u.getBool("isAdmin") && u.getString("role") !== "MAIN_ADMIN"; });
@@ -470,16 +488,18 @@ routerAdd("GET", "/api/admin/export", function(e) {
     var isAdmin = e.auth.getString("role") === "MAIN_ADMIN";
     var rows = [];
     var filename = type;
+    var EXPORT_LIMIT = 10000;
     if (type === "customers") {
-        var users = $app.findAllRecords("users");
-        if (!isAdmin) users = users.filter(function(u) { return u.getString("adminId") === e.auth.id; });
-        rows = users.filter(function(u) { return !u.getBool("isAdmin"); }).map(function(u) {
+        var filter = isAdmin ? "isAdmin = false" : "isAdmin = false && adminId = {:aid}";
+        var params = isAdmin ? {} : { aid: e.auth.id };
+        var users = $app.findRecordsByFilter("users", filter, "-created", EXPORT_LIMIT, 0, params);
+        rows = users.map(function(u) {
             return { id: u.id, username: u.getString("username"), email: u.getString("email"),
                 balance: u.getFloat("balance"), vault: u.getFloat("vault"), points: u.getFloat("points"),
                 active: u.getBool("active"), created: u.getString("created") };
         });
     } else if (type === "audit" && isAdmin) {
-        rows = $app.findAllRecords("audit_logs").map(function(l) {
+        rows = $app.findRecordsByFilter("audit_logs", "", "-created", EXPORT_LIMIT).map(function(l) {
             return { id: l.id, admin: l.getString("admin"), action: l.getString("action"),
                 target: l.getString("target"), reason: l.getString("reason"),
                 result: l.getString("result"), transactionId: l.getString("transactionId"),
@@ -495,4 +515,19 @@ routerAdd("GET", "/api/admin/export", function(e) {
         lines.push(vals.join(","));
     }
     return e.json(200, { csv: lines.join("\n"), filename: filename, count: rows.length });
+});
+
+// ─── Public: Validate invite code (safe — returns only valid/not-valid, no code list) ───
+routerAdd("POST", "/api/validate-invite", function(e) {
+    var body = e.requestInfo().body;
+    var code = String(body.code || "").trim();
+    if (!code) return e.json(200, { valid: false });
+    var invitation = null;
+    try { invitation = $app.findFirstRecordByData("invitations", "code", code); } catch(ex) { /* noop */ }
+    var valid = invitation && !invitation.getBool("used");
+    if (valid) {
+        var expiresAt = invitation.getString("expiresAt");
+        if (expiresAt && Date.parse(expiresAt) <= Date.now()) valid = false;
+    }
+    return e.json(200, { valid: valid });
 });

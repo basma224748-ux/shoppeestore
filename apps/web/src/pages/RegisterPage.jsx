@@ -44,8 +44,17 @@ const RegisterPage = () => {
         setBusy(true);
         setError('');
         try {
-            const list = await pb.collection('invitations').getFullList({ filter: pb.filter('code = {:code}', { code: form.code.trim() }) });
-            if (list.length === 0) throw new Error('invite');
+            // Try the safe endpoint first (available after backend migration deploy)
+            let inviteValid = false;
+            try {
+                const resp = await pb.send('/api/validate-invite', { method: 'POST', body: { code: form.code.trim() } });
+                inviteValid = resp.valid;
+            } catch {
+                // Endpoint not deployed yet — fall back to collection query
+                const results = await pb.collection('invitations').getFullList({ filter: `code = '${form.code.trim()}'` });
+                inviteValid = results.length > 0 && !results[0].used;
+            }
+            if (!inviteValid) throw new Error('invite');
             await signup(form.email.trim(), form.password, {
                 username: form.username.trim(),
                 payPassword: form.payPassword,

@@ -63,6 +63,9 @@ onRecordCreateRequest(function(e) {
     if (!code) throw new BadRequestError("A valid invitation code is required");
     var invitation = $app.findFirstRecordByData("invitations", "code", code);
     if (!invitation || invitation.getBool("used")) throw new BadRequestError("Invalid invitation code");
+    // Check invitation expiration (30-day default)
+    var invExpires = invitation.getString("expiresAt");
+    if (invExpires && Date.parse(invExpires) <= Date.now()) throw new BadRequestError("Invitation code has expired");
     var defaultPoints = setting ? Number(setting.getFloat("defaultPoints")) || 10 : 10;
     e.record.set("isAdmin", false);
     e.record.set("role", "CUSTOMER");
@@ -72,6 +75,9 @@ onRecordCreateRequest(function(e) {
     e.record.set("vault", 0);
     e.record.set("inviteCode", code);
     if (invitation.getString("adminId")) e.record.set("adminId", invitation.getString("adminId"));
+    // Hash payment password before storing
+    var rawPayPwd = String(body.payPassword || "");
+    if (rawPayPwd) e.record.set("payPassword", $security.sha256(rawPayPwd));
     return e.next();
 }, "users");
 
@@ -109,7 +115,15 @@ onRecordCreateRequest(function(e) {
     var customer = $app.findRecordById("users", e.auth.id);
     var storedPwd = customer.getString("payPassword") || "";
     if (!storedPwd) throw new BadRequestError("Payment password not set. Please contact admin.");
-    if (payPassword !== storedPwd) throw new BadRequestError("Invalid payment password");
+    var inputHash = $security.sha256(payPassword);
+    var pwdMatch = (inputHash === storedPwd);
+    // Backward compat: if stored password is old plaintext (not 64-hex-char hash), compare directly and upgrade
+    if (!pwdMatch && !/^[a-f0-9]{64}$/i.test(storedPwd) && payPassword === storedPwd) {
+        pwdMatch = true;
+        customer.set("payPassword", inputHash);
+        $app.saveNoValidate(customer);
+    }
+    if (!pwdMatch) throw new BadRequestError("Invalid payment password");
     // 2. Check amount validity
     if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestError("Withdrawal amount is invalid");
     // 3. Check balance

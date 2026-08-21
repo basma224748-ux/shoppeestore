@@ -23,8 +23,8 @@ onModelCreate((e) => {
             write(JSON.stringify({ level: e.model.level, message: e.model.message }))
         }
 
-        // do not continue writing to the database
-        return
+        // Also persist to database so logs are queryable
+        return e.next()
     }
 
     if (env === "development" || !env) {
