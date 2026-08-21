@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet';
 import { Link, useNavigate } from 'react-router-dom';
-import { LogOut, RefreshCw, Send, ShieldCheck, Wallet, ShoppingCart, Archive, MessageSquare, ChevronRight } from 'lucide-react';
+import { LogOut, RefreshCw, Send, ShieldCheck, Wallet, ShoppingCart, Archive, MessageSquare, ChevronRight, Clock } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import AppShell, { money } from '@/components/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
@@ -68,7 +68,7 @@ const ProfilePage = () => {
                         ['/purchases', ShoppingCart, 'My Purchases'],
                         ['/repurchases', Archive, 'My Repurchases'],
                         ['/withdrawals', Send, 'Withdrawals'],
-                        ['/transaction-history', History, 'Transaction History'],
+                        ['/transaction-history', Clock, 'Transaction History'],
                         ['/customer-care', MessageSquare, 'Customer Care'],
                     ].map(([to, Icon, label]) => (
                         <Link key={to} to={to} className="flex items-center justify-between p-3.5">
