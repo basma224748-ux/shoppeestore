@@ -42,12 +42,20 @@ const WithdrawalsPage = () => {
 		return () => { unsubscribe.then?.(fn => fn()); };
 	}, [load]);
 
+	const [approvingId, setApprovingId] = useState(null);
+
 	const approve = async (id) => {
+		setApprovingId(id);
 		try {
-			await pb.collection('withdrawals').update(id, { status: 'approved' });
+			await pb.send('/api/admin/withdrawals/approve', {
+				method: 'POST',
+				body: { withdrawalId: id },
+			});
 			load();
 		} catch (err) {
 			console.error(err);
+		} finally {
+			setApprovingId(null);
 		}
 	};
 
@@ -66,15 +74,23 @@ const WithdrawalsPage = () => {
 		}
 	};
 
+	const [rejecting, setRejecting] = useState(false);
+
 	const reject = async () => {
 		if (!rejectModal || !rejectReason.trim()) return;
+		setRejecting(true);
 		try {
-			await pb.collection('withdrawals').update(rejectModal.id, { status: 'rejected', rejectionReason: rejectReason.trim() });
+			await pb.send('/api/admin/withdrawals/reject', {
+				method: 'POST',
+				body: { withdrawalId: rejectModal.id, reason: rejectReason.trim() },
+			});
 			setRejectModal(null);
 			setRejectReason('');
 			load();
 		} catch (err) {
 			console.error(err);
+		} finally {
+			setRejecting(false);
 		}
 	};
 
@@ -135,13 +151,15 @@ const WithdrawalsPage = () => {
 								{w.rejectionReason && <p className="mt-2 rounded-lg bg-red-50 p-2 text-red-700">Reason: {w.rejectionReason}</p>}
 								<div className="mt-2 flex items-center justify-between">
 									<p className="text-muted-foreground">{formatDate(w.created)}</p>
-									<div className="flex gap-2">
-										{w.status === 'pending' && (
-											<>
-												<button onClick={() => approve(w.id)} className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-600">Approve</button>
-												<button onClick={() => setRejectModal(w)} className="rounded-lg bg-red-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-600">Reject</button>
-											</>
-										)}
+									<div className="flex gap-2">											{w.status === 'pending' && (
+												<>
+													<button onClick={() => approve(w.id)} disabled={approvingId === w.id}
+														className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-600 disabled:opacity-60">
+														{approvingId === w.id ? 'Approving...' : 'Approve'}
+													</button>
+													<button onClick={() => setRejectModal(w)} className="rounded-lg bg-red-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-600">Reject</button>
+												</>
+											)}
 										{w.status === 'approved' && (
 											<button onClick={() => process(w.id)} disabled={processingId === w.id}
 												className="rounded-lg bg-blue-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-blue-600 disabled:opacity-60">
@@ -173,7 +191,9 @@ const WithdrawalsPage = () => {
 							placeholder="Enter reason for rejection..." />
 						<div className="mt-4 flex justify-end gap-2">
 							<button onClick={() => setRejectModal(null)} className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold">Cancel</button>
-							<button onClick={reject} disabled={!rejectReason.trim()} className="rounded-xl bg-destructive px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">Reject</button>
+							<button onClick={reject} disabled={!rejectReason.trim() || rejecting} className="rounded-xl bg-destructive px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+								{rejecting ? 'Rejecting...' : 'Reject'}
+							</button>
 						</div>
 					</div>
 				</div>
