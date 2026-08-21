@@ -1,0 +1,115 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import pb from '@/lib/pocketbaseClient';
+import AdminLayout from '@/components/AdminLayout';
+import { formatDate } from '@/lib/utils';
+import { Search, X } from 'lucide-react';
+
+const PointsPage = () => {
+	const [users, setUsers] = useState([]);
+	const [loading, setLoading] = useState(true);
+	const [search, setSearch] = useState('');
+	const [modal, setModal] = useState(null);
+	const [form, setForm] = useState({ amount: '', reason: '' });
+
+	const load = useCallback(async () => {
+		setLoading(true);
+		try {
+			const list = await pb.collection('users').getFullList({ sort: '-created' });
+			setUsers(list.filter((u) => !u.isAdmin));
+		} catch { /* ignore */ }
+		setLoading(false);
+	}, []);
+
+	useEffect(() => { load(); }, [load]);
+
+	const submit = async (e) => {
+		e.preventDefault();
+		if (!modal) return;
+		const change = Number(form.amount);
+		if (!Number.isFinite(change) || change === 0) return;
+		try {
+			await pb.send('/api/admin/points', {
+				method: 'POST',
+				body: { userId: modal.id, change, reason: form.reason.trim() },
+			});
+			setModal(null);
+			load();
+		} catch (err) {
+			console.error(err);
+		}
+	};
+
+	const filtered = users.filter((u) => {
+		const q = search.toLowerCase();
+		if (!q) return true;
+		return [u.username, u.email, u.id].some((v) => String(v || '').toLowerCase().includes(q));
+	});
+
+	return (
+		<AdminLayout>
+			<div className="space-y-4">
+				<h1 className="text-2xl font-extrabold">Points Management</h1>
+				<input value={search} onChange={(e) => setSearch(e.target.value)}
+					className="w-full rounded-xl border border-border bg-white px-4 py-2.5 text-sm outline-none focus:border-primary"
+					placeholder="Search customers..." />
+				{loading ? (
+					<div className="space-y-2">{[...Array(5)].map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-white" />)}</div>
+				) : filtered.length === 0 ? (
+					<p className="py-16 text-center text-sm text-muted-foreground">No customers found.</p>
+				) : (
+					<div className="space-y-2">
+						{filtered.map((u) => (
+							<div key={u.id} className="flex items-center gap-3 rounded-xl border border-border bg-white p-3">
+								<div className="min-w-0 flex-1">
+									<p className="truncate text-sm font-semibold">{u.username || u.email}</p>
+									<p className="text-xs text-muted-foreground">{u.points || 0} points</p>
+								</div>
+								<div className="flex shrink-0 gap-1">
+									<button onClick={() => { setModal({ ...u, changeType: 'increase' }); setForm({ amount: '', reason: '' }); }}
+										className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-600">Increase</button>
+									<button onClick={() => { setModal({ ...u, changeType: 'decrease' }); setForm({ amount: '', reason: '' }); }}
+										className="rounded-lg bg-red-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-600">Decrease</button>
+								</div>
+							</div>
+						))}
+					</div>
+				)}
+			</div>
+			{modal && (
+				<div className="fixed inset-0 z-[60] grid place-items-center bg-foreground/25 p-4">
+					<form onSubmit={submit} className="w-full max-w-md rounded-2xl border border-border bg-white p-5 shadow-xl">
+						<div className="flex items-start justify-between">
+							<div>
+								<p className="text-xs font-bold uppercase tracking-wider text-primary">
+									{modal.changeType === 'increase' ? 'Increase' : 'Decrease'} Points
+								</p>
+								<p className="mt-1 text-sm font-bold">{modal.username || modal.email}</p>
+								<p className="text-xs text-muted-foreground">Current: {modal.points || 0} pts</p>
+							</div>
+							<button type="button" onClick={() => setModal(null)}><X className="h-5 w-5 text-muted-foreground" /></button>
+						</div>
+						<div className="mt-4 rounded-xl bg-muted p-3 text-xs">
+							<p>Customer: {modal.username || modal.email}</p>
+							<p>Previous Points: {modal.points || 0}</p>
+							<p>Change: {modal.changeType === 'increase' ? '+' : '-'}{form.amount || 0}</p>
+							<p className="font-bold text-primary">New Points: {(modal.points || 0) + (modal.changeType === 'increase' ? 1 : -1) * Number(form.amount || 0)}</p>
+						</div>
+						<label className="mt-4 block text-xs font-bold text-muted-foreground">Points Amount</label>
+						<input autoFocus required type="number" min="1"
+							className="mt-2 w-full rounded-xl border border-border px-3 py-2.5 text-sm outline-none focus:border-primary"
+							value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+						<label className="mt-3 block text-xs font-bold text-muted-foreground">Reason (required)</label>
+						<textarea required className="mt-2 min-h-20 w-full rounded-xl border border-border p-3 text-sm outline-none focus:border-primary"
+							value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+						<div className="mt-4 flex justify-end gap-2">
+							<button type="button" onClick={() => setModal(null)} className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold">Cancel</button>
+							<button type="submit" className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white">Confirm</button>
+						</div>
+					</form>
+				</div>
+			)}
+		</AdminLayout>
+	);
+};
+
+export default PointsPage;

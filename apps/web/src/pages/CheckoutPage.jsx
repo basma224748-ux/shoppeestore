@@ -1,0 +1,91 @@
+import React, { useEffect, useState } from 'react';
+import { Helmet } from 'react-helmet';
+import { useLocation, useNavigate } from 'react-router-dom';
+import pb from '@/lib/pocketbaseClient';
+import AppShell, { money } from '@/components/AppShell';
+import { useCart } from '@/contexts/CartContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { toast } from '@/hooks/use-toast';
+
+const CheckoutPage = () => {
+    const { state } = useLocation();
+    const navigate = useNavigate();
+    const { user } = useAuth();
+    const { items, total, clear } = useCart();
+    const [direct, setDirect] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const [failMsg, setFailMsg] = useState('');
+
+    useEffect(() => {
+        if (state?.productId) {
+            pb.collection('products').getOne(state.productId).then((p) => setDirect({ ...p, qty: state.qty || 1 })).catch(() => {});
+        }
+    }, [state]);
+
+    const lines = direct
+        ? [{ id: direct.id, title: direct.title, image: direct.image, price: direct.price, qty: direct.qty }]
+        : items;
+    const sum = lines.reduce((s, i) => s + i.price * i.qty, 0) || (direct ? 0 : total);
+    const balance = Number(user?.balance || 0);
+
+    const pay = async () => {
+        if (lines.length === 0) return;
+        setBusy(true);
+        setFailMsg('');
+        try {
+            await pb.send('/api/commerce/checkout', {
+                method: 'POST',
+                body: { items: lines.map((line) => ({ productId: line.id, qty: line.qty })) },
+            });
+            await pb.collection('users').authRefresh();
+            if (!direct) clear();
+            toast({ title: 'Pagamento concluído' });
+            navigate('/orders');
+        } catch (error) {
+            setFailMsg(error?.response?.message || error?.message || 'Falha');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <AppShell title="Detalhes da Encomenda">
+            <Helmet>
+                <title>Pagamento — Shopee Marketplace</title>
+                <meta name="description" content="Confirme os itens e pague com o saldo da sua carteira digital." />
+            </Helmet>
+            <div className="space-y-3 p-3">
+                <div className="rounded-2xl border border-border">
+                    <p className="border-b border-border p-3 text-xs font-semibold text-muted-foreground">Resumo dos produtos</p>
+                    {lines.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">Nenhum item selecionado.</p>}
+                    {lines.map((l) => (
+                        <div key={l.id} className="flex gap-3 p-3">
+                            <img src={l.image} alt={l.title} className="h-16 w-16 rounded-lg object-cover" />
+                            <p className="flex-1 line-clamp-3 text-xs">{l.title}</p>
+                            <span className="text-xs text-muted-foreground">x{l.qty}</span>
+                        </div>
+                    ))}
+                </div>
+                <div className="space-y-2 rounded-2xl border border-border p-3 text-sm">
+                    <div className="flex justify-between"><span>Preço do produto</span><span>{money(sum)}</span></div>
+                    <div className="flex justify-between"><span>Frete</span><span>{money(0)}</span></div>
+                    <div className="flex justify-between font-bold"><span>Preço total</span><span className="text-primary">{money(sum)}</span></div>
+                </div>
+                <div className="space-y-2 rounded-2xl border border-border p-3 text-sm">
+                    <p className="text-xs font-semibold text-muted-foreground">Método de pagamento</p>
+                    <div className="flex justify-between"><span>Saldo da carteira</span><span>{money(balance)}</span></div>
+                    <div className="flex justify-between"><span>Valor do pagamento</span><span className="font-bold text-primary">{money(sum)}</span></div>
+                </div>
+                <button onClick={pay} disabled={busy || lines.length === 0}
+                    className="min-h-[48px] w-full rounded-xl brand-gradient text-sm font-bold text-white active:scale-[0.98] disabled:opacity-60">
+                    {busy ? 'Processando...' : 'Pagar'}
+                </button>
+                {failMsg && (
+                    <p className="text-center text-sm font-bold text-red-500 py-2">{failMsg}</p>
+                )}
+            </div>
+        </AppShell>
+    );
+};
+
+export default CheckoutPage;

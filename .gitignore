@@ -1,0 +1,48 @@
+# ===========================
+# Environment / Secrets
+# ===========================
+.env
+.env.local
+.env.production
+.env.*.local
+
+# ===========================
+# PocketBase
+# ===========================
+# Runtime data (database, uploads, logs)
+apps/pocketbase/pb_data/
+apps/pocketbase/pb.log
+apps/pocketbase/pb_snapshots/
+
+# Binaries (platform-specific, download on deploy)
+apps/pocketbase/pocketbase
+apps/pocketbase/pocketbase.exe
+apps/pocketbase/pocketbase-linux
+apps/pocketbase/pocketbase-macos
+
+# ===========================
+# Node
+# ===========================
+node_modules/
+npm-debug.log*
+
+# ===========================
+# Build output
+# ===========================
+dist/
+
+# ===========================
+# OS / IDE
+# ===========================
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ===========================
+# Freebuff / tooling
+# ===========================
+.freebuff/
