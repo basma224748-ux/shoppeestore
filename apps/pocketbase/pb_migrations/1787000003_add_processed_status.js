@@ -4,7 +4,6 @@ migrate(
     (app) => {
         const withdrawals = app.findCollectionByNameOrId("withdrawals");
 
-        // Remove old status field and re-add with 'processed' included
         withdrawals.fields.remove("status");
         withdrawals.fields.add(
             new SelectField({
