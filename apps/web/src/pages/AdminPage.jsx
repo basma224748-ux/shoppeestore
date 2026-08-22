@@ -77,8 +77,8 @@ const AdminPage = () => {
             pb.collection('products').getFullList({ sort: '-created' }),
             pb.collection('categories').getFullList(),
             pb.collection('orders').getFullList({ sort: '-created' }),
-            pb.collection('withdrawals').getFullList({ sort: '-created' }),
-            pb.collection('invitations').getFullList({ sort: '-created' }),
+            pb.send('/api/admin/withdrawals').then(r => r.items || []),
+            pb.send('/api/admin/invitations').then(r => r.items || []),
             ...(user?.role === 'MAIN_ADMIN' ? [pb.collection('admin_login_requests').getFullList({ sort: '-created', expand: 'admin' })] : []),
         ])
             .then((result) => {
@@ -318,8 +318,8 @@ const AdminPage = () => {
                                 <span className="flex-1">{w.fullName} · {w.pixKey}</span>
                                 <span className="font-bold text-primary">{money(w.amount)}</span>
                                 <span>{w.status}</span>
-                                <button className="rounded border border-border px-2 py-1" onClick={() => act(() => pb.collection('withdrawals').update(w.id, { status: 'approved' }), 'Aprovado')}>Aprovar</button>
-                                <button className="rounded border border-border px-2 py-1 text-destructive" onClick={() => act(() => pb.collection('withdrawals').update(w.id, { status: 'rejected' }), 'Rejeitado')}>Rejeitar</button>
+                                <button className="rounded border border-border px-2 py-1" onClick={() => act(() => pb.send('/api/admin/withdrawals/approve', { method: 'POST', body: { withdrawalId: w.id } }), 'Aprovado')}>Aprovar</button>
+                                <button className="rounded border border-border px-2 py-1 text-destructive" onClick={() => act(() => (async () => { const reason = window.prompt('Motivo da rejeição:'); if (!reason) return; return pb.send('/api/admin/withdrawals/reject', { method: 'POST', body: { withdrawalId: w.id, reason } }); })(), 'Rejeitado')}>Rejeitar</button>
                             </div>
                         ))}
                     </div>
@@ -330,14 +330,14 @@ const AdminPage = () => {
                         <div className="flex gap-2">
                             <input className={input} placeholder="Novo código" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
                             <button className="rounded-lg brand-gradient px-4 text-sm font-bold text-white"
-                                onClick={() => act(() => pb.collection('invitations').create({ code: code || `INV${Date.now().toString().slice(-6)}` }).then(() => setCode('')), 'Convite criado')}>
+                                onClick={() => act(() => pb.send('/api/admin/invitations', { method: 'POST', body: { code: code || '' } }).then(() => setCode('')), 'Convite criado')}>
                                 Gerar
                             </button>
                         </div>
                         {data.invitations.map((i) => (
                             <div key={i.id} className="flex items-center justify-between rounded-xl border border-border p-2.5 text-sm">
                                 {i.code}
-                                <button className="text-xs text-destructive" onClick={() => act(() => pb.collection('invitations').delete(i.id), 'Removido')}>Excluir</button>
+                                <button className="text-xs text-destructive" onClick={() => act(() => pb.send('/api/admin/invitations/delete', { method: 'POST', body: { inviteId: i.id } }), 'Removido')}>Excluir</button>
                             </div>
                         ))}
                     </div>

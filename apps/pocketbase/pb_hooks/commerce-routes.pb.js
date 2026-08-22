@@ -378,26 +378,26 @@ routerAdd("POST", "/api/withdrawal", function(e) {
     var maximum = setting.getFloat("maximumWithdrawal");
     if (minimum > 0 && amount < minimum) throw new BadRequestError("Amount below minimum");
     if (maximum > 0 && amount > maximum) throw new BadRequestError("Amount above maximum");
-    // Deduct balance immediately
-    var prevBal = customer.getFloat("balance") || 0;
-    var nextBal = prevBal - amount;
-    customer.set("balance", nextBal);
-    customer.set("vault", nextBal);
-    $app.saveNoValidate(customer);
-    // Create withdrawal via saveNoValidate to bypass collection createRule
-    var withdrawal = new Record($app.findCollectionByNameOrId("withdrawals"));
-    withdrawal.set("owner", e.auth.id);
-    withdrawal.set("fullName", fullName);
-    withdrawal.set("pixKey", pixKey);
-    withdrawal.set("amount", amount);
-    withdrawal.set("status", "pending");
-    withdrawal.set("transactionId", $security.randomString(32));
-    withdrawal.set("rejectionReason", "");
-    $app.saveNoValidate(withdrawal);
-    // Create transaction record
-    try {
-        var txCol = $app.findCollectionByNameOrId("transactions");
-        var tx = new Record(txCol);
+    // Use runInTransaction to prevent race conditions (double-spend)
+    var result = null;
+    $app.runInTransaction(function(txApp) {
+        var freshCustomer = txApp.findRecordById("users", e.auth.id);
+        var prevBal = freshCustomer.getFloat("balance") || 0;
+        if (prevBal < amount) throw new BadRequestError("Insufficient balance");
+        var nextBal = prevBal - amount;
+        freshCustomer.set("balance", nextBal);
+        freshCustomer.set("vault", nextBal);
+        txApp.saveNoValidate(freshCustomer);
+        var withdrawal = new Record(txApp.findCollectionByNameOrId("withdrawals"));
+        withdrawal.set("owner", e.auth.id);
+        withdrawal.set("fullName", fullName);
+        withdrawal.set("pixKey", pixKey);
+        withdrawal.set("amount", amount);
+        withdrawal.set("status", "pending");
+        withdrawal.set("transactionId", $security.randomString(32));
+        withdrawal.set("rejectionReason", "");
+        txApp.saveNoValidate(withdrawal);
+        var tx = new Record(txApp.findCollectionByNameOrId("transactions"));
         tx.set("owner", e.auth.id);
         tx.set("type", "withdrawal");
         tx.set("amount", amount);
@@ -406,9 +406,10 @@ routerAdd("POST", "/api/withdrawal", function(e) {
         tx.set("reason", "Saque solicitado");
         tx.set("status", "complete");
         tx.set("transactionId", withdrawal.getString("transactionId"));
-        $app.saveNoValidate(tx);
-    } catch(ex) { console.error("Withdrawal tx failed:", String(ex)); }
-    return e.json(200, { id: withdrawal.id, balance: nextBal, amount: amount });
+        txApp.saveNoValidate(tx);
+        result = { id: withdrawal.id, balance: nextBal, amount: amount };
+    });
+    return e.json(200, result);
 });
 
 // ─── Admin: Approve withdrawal (with authorization check) ───
@@ -618,6 +619,127 @@ routerAdd("GET", "/api/admin/export", function(e) {
     return e.json(200, { csv: lines.join("\n"), filename: filename, count: rows.length });
 });
 
+
+
+// ─── Admin: List withdrawals (bypasses broken collection listRule) ───
+routerAdd("GET", "/api/admin/withdrawals", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var isAdmin = e.auth.getString("role") === "MAIN_ADMIN";
+    var withdrawals;
+    if (isAdmin) {
+        withdrawals = $app.findRecordsByFilter("withdrawals", "", "-created", 10000);
+    } else {
+        var customers = $app.findRecordsByFilter("users", "adminId = {:aid}", "", 10000, 0, { aid: e.auth.id });
+        var uids = customers.map(function(c) { return c.id; });
+        if (uids.length === 0) return e.json(200, { items: [] });
+        withdrawals = $app.findRecordsByFilter("withdrawals", "owner IN {:uids}", "-created", 10000, 0, { uids: uids });
+    }
+    var items = withdrawals.map(function(w) {
+        return { id: w.id, owner: w.getString("owner"), fullName: w.getString("fullName"),
+            pixKey: w.getString("pixKey"), amount: w.getFloat("amount"),
+            status: w.getString("status"), rejectionReason: w.getString("rejectionReason"),
+            transactionId: w.getString("transactionId"), created: w.getString("created") };
+    });
+    return e.json(200, { items: items, totalItems: items.length });
+});
+
+// ─── Admin: Approve withdrawal (custom route, bypasses collection updateRule) ───
+routerAdd("POST", "/api/admin/withdrawals/approve", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var body = e.requestInfo().body;
+    var withdrawalId = String(body.withdrawalId || "");
+    if (!withdrawalId) throw new BadRequestError("Withdrawal ID required");
+    var withdrawal = $app.findRecordById("withdrawals", withdrawalId);
+    if (withdrawal.getString("status") !== "pending") throw new BadRequestError("Withdrawal is not pending");
+    var ownerId = withdrawal.getString("owner");
+    var owner = $app.findRecordById("users", ownerId);
+    if (e.auth.getString("role") !== "MAIN_ADMIN" && owner.getString("adminId") !== e.auth.id) {
+        throw new ForbiddenError("Customer is outside your assignment");
+    }
+    withdrawal.set("status", "approved");
+    $app.saveNoValidate(withdrawal);
+    return e.json(200, { id: withdrawal.id, status: "approved", amount: withdrawal.getFloat("amount") });
+});
+
+// ─── Admin: Reject withdrawal (custom route, bypasses collection updateRule) ───
+routerAdd("POST", "/api/admin/withdrawals/reject", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var body = e.requestInfo().body;
+    var withdrawalId = String(body.withdrawalId || "");
+    var reason = String(body.reason || "").trim();
+    if (!withdrawalId) throw new BadRequestError("Withdrawal ID required");
+    if (!reason) throw new BadRequestError("Rejection reason required");
+    var withdrawal = $app.findRecordById("withdrawals", withdrawalId);
+    if (withdrawal.getString("status") !== "pending") throw new BadRequestError("Withdrawal is not pending");
+    var ownerId = withdrawal.getString("owner");
+    var owner = $app.findRecordById("users", ownerId);
+    if (e.auth.getString("role") !== "MAIN_ADMIN" && owner.getString("adminId") !== e.auth.id) {
+        throw new ForbiddenError("Customer is outside your assignment");
+    }
+    // Refund balance
+    var amount = withdrawal.getFloat("amount") || 0;
+    var customer = $app.findRecordById("users", ownerId);
+    var prevBal = customer.getFloat("balance") || 0;
+    var nextBal = prevBal + amount;
+    customer.set("balance", nextBal);
+    customer.set("vault", nextBal);
+    $app.saveNoValidate(customer);
+    withdrawal.set("status", "rejected");
+    withdrawal.set("rejectionReason", reason);
+    $app.saveNoValidate(withdrawal);
+    // Refund transaction
+    try {
+        var tx = new Record($app.findCollectionByNameOrId("transactions"));
+        tx.set("owner", ownerId);
+        tx.set("type", "withdrawal_refund");
+        tx.set("amount", amount);
+        tx.set("previousValue", prevBal);
+        tx.set("newValue", nextBal);
+        tx.set("reason", "Saque rejeitado — valor devolvido");
+        tx.set("status", "complete");
+        tx.set("transactionId", $security.randomString(32));
+        $app.saveNoValidate(tx);
+    } catch(ex) { console.error("Refund tx failed:", String(ex)); }
+    return e.json(200, { id: withdrawal.id, status: "rejected" });
+});
+
+// ─── Admin: Create invitation (bypasses broken collection createRule) ───
+routerAdd("POST", "/api/admin/invitations", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var body = e.requestInfo().body;
+    var code = String(body.code || "").trim();
+    if (!code) code = "INV" + $security.randomStringWithAlphabet(8, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789");
+    var inv = new Record($app.findCollectionByNameOrId("invitations"));
+    inv.set("code", code);
+    inv.set("used", false);
+    inv.set("adminId", e.auth.id);
+    inv.set("expiresAt", new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString());
+    $app.saveNoValidate(inv);
+    return e.json(200, { id: inv.id, code: code });
+});
+
+// ─── Admin: Delete invitation (bypasses broken collection deleteRule) ───
+routerAdd("POST", "/api/admin/invitations/delete", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var body = e.requestInfo().body;
+    var inviteId = String(body.inviteId || "");
+    if (!inviteId) throw new BadRequestError("Invitation ID required");
+    var inv = $app.findRecordById("invitations", inviteId);
+    $app.delete(inv);
+    return e.json(200, { message: "Invitation deleted" });
+});
+
+// ─── Admin: List invitations (bypasses broken collection listRule) ───
+routerAdd("GET", "/api/admin/invitations", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var invs = $app.findRecordsByFilter("invitations", "", "-created", 10000);
+    var items = invs.map(function(i) {
+        return { id: i.id, code: i.getString("code"), used: i.getBool("used"),
+            adminId: i.getString("adminId"), expiresAt: i.getString("expiresAt"),
+            created: i.getString("created") };
+    });
+    return e.json(200, { items: items, totalItems: items.length });
+});
 
 // ─── Public: Register new user (bypasses collection createRule) ───
 routerAdd("POST", "/api/register", function(e) {
