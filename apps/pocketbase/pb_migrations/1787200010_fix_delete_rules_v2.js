@@ -14,5 +14,5 @@ migrate(
             app.save(categories);
         } catch(e) {}
     },
-    "fix_delete_rules"
+    "fix_delete_rules_v2"
 );
