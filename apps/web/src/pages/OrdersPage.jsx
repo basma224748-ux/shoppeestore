@@ -6,16 +6,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
 
-const tabs = [
-    { key: 'all', label: t('orders.tabs.all') },
-    { key: 'pending', label: t('orders.tabs.pending') },
-    { key: 'complete', label: t('orders.tabs.complete') },
-    { key: 'pickup', label: t('orders.tabs.pickup') },
-    { key: 'repurchased', label: t('orders.tabs.repurchased') },
-];
-
 const OrdersPage = () => {
     const { t } = useTranslation();
+    const tabs = [
+        { key: 'all', label: t('orders.tabs.all') },
+        { key: 'pending', label: t('orders.tabs.pending') },
+        { key: 'complete', label: t('orders.tabs.complete') },
+        { key: 'pickup', label: t('orders.tabs.pickup') },
+        { key: 'repurchased', label: t('orders.tabs.repurchased') },
+    ];
     const { user } = useAuth();
     const [orders, setOrders] = useState([]);
     const [tab, setTab] = useState('all');

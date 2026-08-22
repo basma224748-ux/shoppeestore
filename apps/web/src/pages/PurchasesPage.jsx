@@ -3,12 +3,13 @@ import { Helmet } from 'react-helmet';
 import pb from '@/lib/pocketbaseClient';
 import AppShell, { money } from '@/components/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTranslation } from 'react-i18next';
 
-const statusLabels = { pending: t('purchases.status.pending'), complete: t('purchases.status.complete'), pickup: t('purchases.status.pickup'), repurchased: t('purchases.status.repurchased') };
 const statusTone = (s) => s === 'complete' ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700';
 
 const PurchasesPage = () => {
     const { t } = useTranslation();
+    const statusLabels = { pending: t('purchases.status.pending'), complete: t('purchases.status.complete'), pickup: t('purchases.status.pickup'), repurchased: t('purchases.status.repurchased') };
 	const { user } = useAuth();
 	const [orders, setOrders] = useState([]);
 	const [loading, setLoading] = useState(true);
