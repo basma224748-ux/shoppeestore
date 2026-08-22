@@ -6,6 +6,7 @@ import AppShell from '@/components/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
 
 const CustomerCarePage = () => {
+    const { t } = useTranslation();
 	const { user } = useAuth();
 	const [care, setCare] = useState(null);
 	const [loading, setLoading] = useState(true);
@@ -13,14 +14,14 @@ const CustomerCarePage = () => {
 	useEffect(() => {
 		pb.send(`/api/customer-care?customerId=${user.id}`)
 			.then(setCare)
-			.catch(() => setCare({ available: false, message: 'Suporte indisponível no momento.' }))
+			.catch(() => setCare({ available: false, message: t('care.unavailable') }))
 			.finally(() => setLoading(false));
 	}, [user.id]);
 
 	return (
-		<AppShell title="Suporte ao Cliente">
+		<AppShell title={t("care.title")}>
 			<Helmet>
-				<title>Suporte ao Cliente — Shopee</title>
+				<title>{t("care.title")} — Shopee</title>
 				<meta name="description" content="Entre em contato com o suporte para obter ajuda." />
 			</Helmet>
 			<div className="p-3">
@@ -33,8 +34,8 @@ const CustomerCarePage = () => {
 								<MessageSquare className="h-6 w-6" />
 							</div>
 							<div>
-								<p className="text-sm font-bold">Suporte ao Cliente</p>
-								<p className="text-xs text-muted-foreground">Admin: {care.adminName || 'Equipe de Suporte'}</p>
+								<p className="text-sm font-bold">{t("care.support")}</p>
+								<p className="text-xs text-muted-foreground">Admin: {care.adminName || t('care.support')}</p>
 							</div>
 						</div>
 						<a href={care.link} target="_blank" rel="noopener noreferrer"
@@ -48,7 +49,7 @@ const CustomerCarePage = () => {
 							<MessageSquare className="h-5 w-5" />
 						</div>
 						<p className="mt-3 text-sm text-muted-foreground">
-							{care?.message || 'Suporte indisponível no momento.'}
+							{care?.message || t('care.unavailable')}
 						</p>
 					</div>
 				)}

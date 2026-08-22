@@ -142,15 +142,65 @@ onRecordCreateRequest(function(e) {
     e.record.set("status", "pending");
     e.record.set("transactionId", $security.randomString(32));
     e.record.set("rejectionReason", "");
+    // Deduct balance immediately
+    var prevBal = customer.getFloat("balance") || 0;
+    var nextBal = prevBal - amount;
+    customer.set("balance", nextBal);
+    customer.set("vault", nextBal);
+    $app.saveNoValidate(customer);
+    // Create transaction record
+    try {
+        var txCol = $app.findCollectionByNameOrId("transactions");
+        var tx = new Record(txCol);
+        tx.set("owner", e.auth.id);
+        tx.set("type", "withdrawal");
+        tx.set("amount", amount);
+        tx.set("previousValue", prevBal);
+        tx.set("newValue", nextBal);
+        tx.set("reason", "Saque solicitado");
+        tx.set("status", "complete");
+        tx.set("transactionId", e.record.getString("transactionId"));
+        $app.saveNoValidate(tx);
+    } catch(ex) { console.error("Withdrawal tx failed:", String(ex)); }
     return e.next();
 }, "withdrawals");
 
-// Withdrawal rejection reason required
+// Withdrawal rejection reason required + refund balance
 onRecordUpdateRequest(function(e) {
     if (e.collection.name !== "withdrawals" || !e.auth?.getBool("isAdmin")) return e.next();
     var body = e.requestInfo().body;
-    if (body.status === "rejected" && !String(body.rejectionReason || "").trim()) {
-        throw new BadRequestError("A rejection reason is required");
+    if (body.status === "rejected") {
+        if (!String(body.rejectionReason || "").trim()) {
+            throw new BadRequestError("A rejection reason is required");
+        }
+        // Refund the balance that was deducted on creation
+        var withdrawal = e.record;
+        var amount = withdrawal.getFloat("amount") || 0;
+        var ownerId = withdrawal.getString("owner");
+        if (ownerId && amount > 0) {
+            try {
+                var customer = $app.findRecordById("users", ownerId);
+                var prevBal = customer.getFloat("balance") || 0;
+                var nextBal = prevBal + amount;
+                customer.set("balance", nextBal);
+                customer.set("vault", nextBal);
+                $app.saveNoValidate(customer);
+                // Create refund transaction
+                try {
+                    var txCol = $app.findCollectionByNameOrId("transactions");
+                    var tx = new Record(txCol);
+                    tx.set("owner", ownerId);
+                    tx.set("type", "withdrawal_refund");
+                    tx.set("amount", amount);
+                    tx.set("previousValue", prevBal);
+                    tx.set("newValue", nextBal);
+                    tx.set("reason", "Saque rejeitado — valor devolvido");
+                    tx.set("status", "complete");
+                    tx.set("transactionId", $security.randomString(32));
+                    $app.saveNoValidate(tx);
+                } catch(ex) { console.error("Refund tx failed:", String(ex)); }
+            } catch(ex) { console.error("Refund failed:", String(ex)); }
+        }
     }
     return e.next();
 }, "withdrawals");

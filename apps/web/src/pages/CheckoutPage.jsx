@@ -6,8 +6,10 @@ import AppShell, { money } from '@/components/AppShell';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
+import { useTranslation } from 'react-i18next';
 
 const CheckoutPage = () => {
+    const { t } = useTranslation();
     const { state } = useLocation();
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -39,7 +41,7 @@ const CheckoutPage = () => {
             });
             await pb.collection('users').authRefresh();
             if (!direct) clear();
-            toast({ title: 'Pagamento concluído' });
+            toast({ title: t('checkout.pay') + ' ✓' });
             navigate('/orders');
         } catch (error) {
             setFailMsg(error?.response?.message || error?.message || 'Falha');
@@ -49,15 +51,15 @@ const CheckoutPage = () => {
     };
 
     return (
-        <AppShell title="Detalhes da Encomenda">
+        <AppShell title={t("checkout.title")}>
             <Helmet>
-                <title>Pagamento — Shopee Marketplace</title>
+                <title>{t("checkout.title")} — Shopee</title>
                 <meta name="description" content="Confirme os itens e pague com o saldo da sua carteira digital." />
             </Helmet>
             <div className="space-y-3 p-3">
                 <div className="rounded-2xl border border-border">
-                    <p className="border-b border-border p-3 text-xs font-semibold text-muted-foreground">Resumo dos produtos</p>
-                    {lines.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">Nenhum item selecionado.</p>}
+                    <p className="border-b border-border p-3 text-xs font-semibold text-muted-foreground">{t("checkout.productSummary")}</p>
+                    {lines.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{t("checkout.noItems")}</p>}
                     {lines.map((l) => (
                         <div key={l.id} className="flex gap-3 p-3">
                             <img src={l.image} alt={l.title} className="h-16 w-16 rounded-lg object-cover" />
@@ -67,18 +69,18 @@ const CheckoutPage = () => {
                     ))}
                 </div>
                 <div className="space-y-2 rounded-2xl border border-border p-3 text-sm">
-                    <div className="flex justify-between"><span>Preço do produto</span><span>{money(sum)}</span></div>
-                    <div className="flex justify-between"><span>Frete</span><span>{money(0)}</span></div>
-                    <div className="flex justify-between font-bold"><span>Preço total</span><span className="text-primary">{money(sum)}</span></div>
+                    <div className="flex justify-between"><span>{t("checkout.productPrice")}</span><span>{money(sum)}</span></div>
+                    <div className="flex justify-between"><span>{t("checkout.shipping")}</span><span>{money(0)}</span></div>
+                    <div className="flex justify-between font-bold"><span>{t("checkout.totalPrice")}</span><span className="text-primary">{money(sum)}</span></div>
                 </div>
                 <div className="space-y-2 rounded-2xl border border-border p-3 text-sm">
-                    <p className="text-xs font-semibold text-muted-foreground">Método de pagamento</p>
-                    <div className="flex justify-between"><span>Saldo da carteira</span><span>{money(balance)}</span></div>
-                    <div className="flex justify-between"><span>Valor do pagamento</span><span className="font-bold text-primary">{money(sum)}</span></div>
+                    <p className="text-xs font-semibold text-muted-foreground">{t("checkout.paymentMethod")}</p>
+                    <div className="flex justify-between"><span>{t("checkout.walletBalance")}</span><span>{money(balance)}</span></div>
+                    <div className="flex justify-between"><span>{t("checkout.paymentAmount")}</span><span className="font-bold text-primary">{money(sum)}</span></div>
                 </div>
                 <button onClick={pay} disabled={busy || lines.length === 0}
                     className="min-h-[48px] w-full rounded-xl brand-gradient text-sm font-bold text-white active:scale-[0.98] disabled:opacity-60">
-                    {busy ? 'Processando...' : 'Pagar'}
+                    {busy ? t('checkout.processing') : t('checkout.pay')}
                 </button>
                 {failMsg && (
                     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40">

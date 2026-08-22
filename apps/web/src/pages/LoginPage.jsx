@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import ShopeeLogo from '@/components/ShopeeLogo';
 
 const LoginPage = () => {
+    const { t } = useTranslation();
     const { login, verifyAdminLogin } = useAuth();
     const navigate = useNavigate();
     const [email, setEmail] = useState('');
@@ -26,7 +27,7 @@ const LoginPage = () => {
             }
             navigate(auth?.record?.isAdmin ? '/admin' : '/');
         } catch {
-            setError('E-mail ou senha inválidos.');
+            setError(t('auth.login.error'));
         } finally {
             setBusy(false);
         }
@@ -40,7 +41,7 @@ const LoginPage = () => {
             const auth = await verifyAdminLogin(requestId, code);
             navigate(auth?.record?.isAdmin ? '/admin' : '/');
         } catch {
-            setError('Código inválido, expirado ou ainda não aprovado.');
+            setError(t('auth.login.2fa.error'));
         } finally {
             setBusy(false);
         }
@@ -49,7 +50,7 @@ const LoginPage = () => {
     return (
         <div className="min-h-[100dvh] bg-muted">
             <Helmet>
-                <title>Entrar — Shopee Marketplace</title>
+                <title>{t("auth.login.title")} — Shopee</title>
                 <meta name="description" content="Acesse sua conta do marketplace para comprar, acompanhar pedidos e gerenciar sua carteira." />
             </Helmet>
             <div className="mx-auto min-h-[100dvh] w-full max-w-md bg-background px-6 pt-12">
@@ -57,7 +58,7 @@ const LoginPage = () => {
                     <ShopeeLogo size={32} />
                     <span className="text-xl font-extrabold text-primary">Shopee</span>
                 </div>
-                <h1 className="text-3xl font-bold">Entrar</h1>
+                <h1 className="text-3xl font-bold">{t("auth.login.title")}</h1>
                 <Link to="/register" className="text-sm underline underline-offset-4">
                     ou cadastre-se
                 </Link>
@@ -70,26 +71,26 @@ const LoginPage = () => {
                             <input id="admin-code" inputMode="numeric" required value={code} onChange={(e) => setCode(e.target.value)} className="w-full rounded-xl border border-input px-4 py-3 text-sm outline-none focus:border-primary" />
                         </div>
                         {error && <p className="text-xs font-medium text-destructive">{error}</p>}
-                        <button disabled={busy} type="submit" className="min-h-[48px] w-full rounded-xl brand-gradient text-sm font-bold text-white disabled:opacity-60">{busy ? 'Verificando...' : 'Verificar e entrar'}</button>
+                        <button disabled={busy} type="submit" className="min-h-[48px] w-full rounded-xl brand-gradient text-sm font-bold text-white disabled:opacity-60">{busy ? t('auth.login.2fa.verifying') : t('auth.login.2fa.verify')}</button>
                     </form>
                 ) : <form onSubmit={submit} className="mt-8 space-y-4">
                     <div className="grid gap-2">
-                        <label htmlFor="email" className="text-xs font-medium text-muted-foreground">E-mail</label>
+                        <label htmlFor="email" className="text-xs font-medium text-muted-foreground">{t("auth.login.email")}</label>
                         <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
                             className="w-full rounded-xl border border-input px-4 py-3 text-sm outline-none focus:border-primary" placeholder="seu@email.com" />
                     </div>
                     <div className="grid gap-2">
-                        <label htmlFor="password" className="text-xs font-medium text-muted-foreground">Senha</label>
+                        <label htmlFor="password" className="text-xs font-medium text-muted-foreground">{t("auth.login.password")}</label>
                         <input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
                             className="w-full rounded-xl border border-input px-4 py-3 text-sm outline-none focus:border-primary" placeholder="••••••••" />
                     </div>
                     {error && <p className="text-xs font-medium text-destructive">{error}</p>}
                     <button disabled={busy} type="submit"
                         className="min-h-[48px] w-full rounded-xl brand-gradient text-sm font-bold text-white transition active:scale-[0.98] disabled:opacity-60">
-                        {busy ? 'Entrando...' : 'Entrar'}
+                        {busy ? t('auth.login.loading') : t('auth.login.submit')}
                     </button>
                 </form>}
-                <Link to="/" className="mt-6 block text-center text-xs text-muted-foreground">Continuar sem entrar</Link>
+                <Link to="/" className="mt-6 block text-center text-xs text-muted-foreground">{t("auth.login.continue")}</Link>
             </div>
         </div>
     );

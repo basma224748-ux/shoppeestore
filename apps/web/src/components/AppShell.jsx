@@ -2,21 +2,23 @@ import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ClipboardList, Globe, Home, ShoppingCart, User } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
+import { useTranslation } from 'react-i18next';
 import ShopeeLogo from '@/components/ShopeeLogo';
+import LanguageSelector from '@/components/LanguageSelector';
 
 export const money = (n) => `R$${Number(n || 0).toFixed(2)}`;
-
-const tabs = [
-    { to: '/', label: 'Início', icon: Home },
-    { to: '/orders', label: 'Pedidos', icon: ClipboardList },
-    { to: '/cart', label: 'Carrinho', icon: ShoppingCart },
-    { to: '/profile', label: 'Conta', icon: User },
-];
 
 const AppShell = ({ children, title, showHeader = true }) => {
     const { pathname } = useLocation();
     const { count } = useCart();
     const navigate = useNavigate();
+    const { t } = useTranslation();
+    const tabs = [
+        { to: '/', label: t('nav.home'), icon: Home },
+        { to: '/orders', label: t('nav.orders'), icon: ClipboardList },
+        { to: '/cart', label: t('nav.cart'), icon: ShoppingCart },
+        { to: '/profile', label: t('nav.account'), icon: User },
+    ];
 
     return (
         <div className="min-h-[100dvh] bg-muted">
@@ -36,10 +38,7 @@ const AppShell = ({ children, title, showHeader = true }) => {
                                 <span className="text-lg font-extrabold text-primary">Shopee</span>
                             </button>
                         )}
-                        <div className="flex items-center gap-1 rounded-full border border-foreground/80 px-3 py-1 text-xs font-semibold">
-                            <Globe className="h-3.5 w-3.5" />
-                            Português
-                        </div>
+                        <LanguageSelector />
                     </header>
                 )}
 

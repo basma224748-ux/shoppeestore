@@ -364,7 +364,7 @@ routerAdd("POST", "/api/admin/withdrawals/reject", function(e) {
     return e.json(200, { id: withdrawal.id, status: "rejected" });
 });
 
-// ─── Admin: Process approved withdrawal (deduct balance + create transaction) ───
+// ─── Admin: Process approved withdrawal (balance already deducted on creation) ───
 routerAdd("POST", "/api/admin/withdrawals/process", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
     var body = e.requestInfo().body;
@@ -378,35 +378,12 @@ routerAdd("POST", "/api/admin/withdrawals/process", function(e) {
         throw new ForbiddenError("Customer is outside your assignment");
     }
     var amount = withdrawal.getFloat("amount");
-    var txId = $security.randomString(32);
-    var result = null;
-    try {
-        $app.runInTransaction(function(txApp) {
-            var freshOwner = txApp.findRecordById("users", ownerId);
-            var prevBal = freshOwner.getFloat("balance");
-            if (prevBal < amount) throw new BadRequestError("Customer has insufficient balance");
-            var nextBal = prevBal - amount;
-            freshOwner.set("balance", nextBal);
-            freshOwner.set("vault", nextBal);
-            txApp.saveNoValidate(freshOwner);
-            var freshW = txApp.findRecordById("withdrawals", withdrawalId);
-            freshW.set("status", "processed");
-            txApp.saveNoValidate(freshW);
-            var tx = new Record(txApp.findCollectionByNameOrId("transactions"));
-            tx.set("owner", ownerId);
-            tx.set("admin", e.auth.id);
-            tx.set("type", "withdrawal");
-            tx.set("amount", amount);
-            tx.set("previousValue", prevBal);
-            tx.set("newValue", nextBal);
-            tx.set("reason", "Withdrawal processed");
-            tx.set("status", "complete");
-            tx.set("transactionId", txId);
-            txApp.saveNoValidate(tx);
-            result = { id: freshW.id, balance: nextBal, previousBalance: prevBal, change: -amount, transactionId: txId };
-        });
-    } catch(ex) { throw new BadRequestError("Withdrawal processing failed: " + String(ex.message || ex)); }
-    return e.json(200, result);
+    // Balance was already deducted on withdrawal creation — just mark as processed
+    var freshOwner = $app.findRecordById("users", ownerId);
+    var curBal = freshOwner.getFloat("balance");
+    withdrawal.set("status", "processed");
+    $app.saveNoValidate(withdrawal);
+    return e.json(200, { id: withdrawal.id, balance: curBal, amount: amount });
 });
 
 // ─── Customer Care ───

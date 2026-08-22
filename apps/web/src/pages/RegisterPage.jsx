@@ -17,21 +17,22 @@ const registrationError = (error) => {
     const fieldErrors = error?.response?.data || error?.data || {};
     const fieldNames = Object.keys(fieldErrors).join(' ').toLowerCase();
     if (message.includes('username') || fieldNames.includes('username') || message.includes('nome de usuário')) {
-        return 'Este nome de usuário já existe. Tente outro nome de usuário.';
+        return t('auth.register.error.username');
     }
     if (message.includes('email') || fieldNames.includes('email') || message.includes('e-mail')) {
-        return 'Este e-mail já está cadastrado. Tente outro e-mail.';
+        return t('auth.register.error.email');
     }
     if (message.includes('invite') || message.includes('convite')) {
-        return 'Código de convite inválido.';
+        return t('auth.register.error.invite');
     }
     if (message.includes('password') || message.includes('senha')) {
-        return 'A senha precisa ter pelo menos 8 caracteres.';
+        return t('auth.register.error.password');
     }
-    return 'Não foi possível cadastrar. Verifique os dados e tente novamente.';
+    return t('auth.register.error.generic');
 };
 
 const RegisterPage = () => {
+    const { t } = useTranslation();
     const { signup } = useAuth();
     const navigate = useNavigate();
     const [form, setForm] = useState({ username: '', email: '', password: '', payPassword: '', code: '' });
@@ -71,7 +72,7 @@ const RegisterPage = () => {
     return (
         <div className="min-h-[100dvh] bg-muted">
             <Helmet>
-                <title>Cadastrar — Shopee Marketplace</title>
+                <title>{t("auth.register.title")} — Shopee</title>
                 <meta name="description" content="Crie sua conta no marketplace com código de convite e comece a comprar com desconto." />
             </Helmet>
             <div className="mx-auto min-h-[100dvh] w-full max-w-md bg-background px-6 pb-10 pt-10">
@@ -79,17 +80,17 @@ const RegisterPage = () => {
                     <ShopeeLogo size={32} />
                     <span className="text-xl font-extrabold text-primary">Shopee</span>
                 </div>
-                <h1 className="text-3xl font-bold">Cadastrar</h1>
-                <Link to="/login" className="text-sm underline underline-offset-4">ou entrar</Link>
+                <h1 className="text-3xl font-bold">{t("auth.register.title")}</h1>
+                <Link to="/login" className="text-sm underline underline-offset-4">{t("auth.register.hasAccount")}</Link>
                 <form onSubmit={submit} className="mt-6 space-y-4">
-                    <Field id="u" label="Nome de usuário" required value={form.username} onChange={set('username')} />
-                    <Field id="e" label="E-mail" type="email" required value={form.email} onChange={set('email')} />
-                    <Field id="p" label="Senha" type="password" required minLength={8} value={form.password} onChange={set('password')} />
-                    <Field id="pp" label="Senha de pagamento" type="password" required value={form.payPassword} onChange={set('payPassword')} />
-                    <Field id="c" label="Código de convite" required placeholder="SHOPE2026" value={form.code} onChange={set('code')} />
+                    <Field id="u" label={t("auth.register.username")} required value={form.username} onChange={set('username')} />
+                    <Field id="e" label={t("auth.register.email")} type="email" required value={form.email} onChange={set('email')} />
+                    <Field id="p" label={t("auth.register.password")} type="password" required minLength={8} value={form.password} onChange={set('password')} />
+                    <Field id="pp" label={t("auth.register.payPassword")} type="password" required value={form.payPassword} onChange={set('payPassword')} />
+                    <Field id="c" label={t("auth.register.inviteCode")} required placeholder="SHOPE2026" value={form.code} onChange={set('code')} />
                     {error && <p className="text-xs font-medium text-destructive">{error}</p>}
                     <button disabled={busy} type="submit" className="min-h-[48px] w-full rounded-xl brand-gradient text-sm font-bold text-white active:scale-[0.98] disabled:opacity-60">
-                        {busy ? 'Cadastrando...' : 'Cadastrar'}
+                        {busy ? t('auth.register.loading') : t('auth.register.submit')}
                     </button>
                     <p className="text-[11px] leading-relaxed text-muted-foreground">
                         Ao criar uma conta, concordo com a Política de Privacidade e Cookies e quero receber ofertas exclusivas por e-mail.

@@ -4,10 +4,11 @@ import pb from '@/lib/pocketbaseClient';
 import AppShell, { money } from '@/components/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
 
-const statusLabels = { pending: 'Pendente', complete: 'Concluído', pickup: 'Em separação', repurchased: 'Recomprado' };
+const statusLabels = { pending: t('purchases.status.pending'), complete: t('purchases.status.complete'), pickup: t('purchases.status.pickup'), repurchased: t('purchases.status.repurchased') };
 const statusTone = (s) => s === 'complete' ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700';
 
 const PurchasesPage = () => {
+    const { t } = useTranslation();
 	const { user } = useAuth();
 	const [orders, setOrders] = useState([]);
 	const [loading, setLoading] = useState(true);
@@ -21,14 +22,14 @@ const PurchasesPage = () => {
 	}, [user.id]);
 
 	return (
-		<AppShell title="Minhas Compras">
+		<AppShell title={t("purchases.title")}>
 			<Helmet>
 				<title>Minhas Compras — Shopee</title>
 				<meta name="description" content="Veja todas as suas compras e seu status." />
 			</Helmet>
 			{loading ? (
 				<div className="m-4 h-24 animate-pulse rounded-2xl bg-muted" />
-			) : orders.length === 0 ? (					<p className="py-24 text-center text-sm text-muted-foreground">Nenhuma compra ainda.</p>
+			) : orders.length === 0 ? (					<p className="py-24 text-center text-sm text-muted-foreground">{t("purchases.none")}</p>
 			) : (
 				<div className="space-y-3 p-3">
 					{orders.map((o) => (

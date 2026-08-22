@@ -5,6 +5,7 @@ import AppShell, { money } from '@/components/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
 
 const TransactionHistoryPage = () => {
+    const { t } = useTranslation();
 	const { user } = useAuth();
 	const [transactions, setTransactions] = useState([]);
 	const [loading, setLoading] = useState(true);
@@ -47,9 +48,9 @@ const TransactionHistoryPage = () => {
 			<div className="space-y-3 p-3">
 				<input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
 					className="w-full rounded-xl border border-input px-4 py-2.5 text-sm"
-					placeholder="Buscar transações..." />
+					placeholder={t("transactions.search")} />
 				<div className="flex gap-2 overflow-x-auto">							<button onClick={() => { setFilterType('all'); setPage(1); }}
-								className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold ${filterType === 'all' ? 'brand-gradient text-white' : 'bg-secondary'}`}>Todos</button>
+								className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold ${filterType === 'all' ? 'brand-gradient text-white' : 'bg-secondary'}`}>{t("transactions.all")}</button>
 					{types.map((t) => (
 						<button key={t} onClick={() => { setFilterType(t); setPage(1); }}
 							className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold capitalize ${filterType === t ? 'brand-gradient text-white' : 'bg-secondary'}`}>{t}</button>
@@ -57,7 +58,7 @@ const TransactionHistoryPage = () => {
 				</div>
 				{loading ? (
 					<div className="h-24 animate-pulse rounded-2xl bg-muted" />
-				) : paged.length === 0 ? (									<p className="py-16 text-center text-sm text-muted-foreground">Nenhuma transação encontrada.</p>
+				) : paged.length === 0 ? (									<p className="py-16 text-center text-sm text-muted-foreground">{t("transactions.none")}</p>
 				) : (
 					<div className="space-y-2">
 						{paged.map((t) => (
@@ -81,10 +82,10 @@ const TransactionHistoryPage = () => {
 				)}
 				{totalPages > 1 && (
 					<div className="flex items-center justify-center gap-3">									<button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}
-										className="rounded-xl border border-border px-3 py-2 text-xs font-bold disabled:opacity-40">Anterior</button>
+										className="rounded-xl border border-border px-3 py-2 text-xs font-bold disabled:opacity-40">{t("transactions.prev")}</button>
 									<span className="text-xs text-muted-foreground">Página {page} de {totalPages}</span>
 									<button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}
-										className="rounded-xl border border-border px-3 py-2 text-xs font-bold disabled:opacity-40">Próximo</button>
+										className="rounded-xl border border-border px-3 py-2 text-xs font-bold disabled:opacity-40">{t("transactions.next")}</button>
 					</div>
 				)}
 			</div>

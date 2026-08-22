@@ -4,16 +4,18 @@ import pb from '@/lib/pocketbaseClient';
 import AppShell, { money } from '@/components/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
+import { useTranslation } from 'react-i18next';
 
 const tabs = [
-    { key: 'all', label: 'Todos' },
-    { key: 'pending', label: 'Pendente' },
-    { key: 'complete', label: 'Concluído' },
-    { key: 'pickup', label: 'Sacar' },
-    { key: 'repurchased', label: 'Recomprado' },
+    { key: 'all', label: t('orders.tabs.all') },
+    { key: 'pending', label: t('orders.tabs.pending') },
+    { key: 'complete', label: t('orders.tabs.complete') },
+    { key: 'pickup', label: t('orders.tabs.pickup') },
+    { key: 'repurchased', label: t('orders.tabs.repurchased') },
 ];
 
 const OrdersPage = () => {
+    const { t } = useTranslation();
     const { user } = useAuth();
     const [orders, setOrders] = useState([]);
     const [tab, setTab] = useState('all');
@@ -35,19 +37,19 @@ const OrdersPage = () => {
                 method: 'POST',
                 body: { orderId: o.id },
             });
-            toast({ title: 'Recompra solicitada' });
+            toast({ title: t('orders.repurchaseRequested') });
             load();
         } catch (err) {
-            toast({ title: err.message || 'Não foi possível solicitar', variant: 'destructive' });
+            toast({ title: err.message || t('orders.repurchaseError'), variant: 'destructive' });
         }
     };
 
     const list = tab === 'all' ? orders : orders.filter((o) => o.status === tab);
 
     return (
-        <AppShell title="Encomendas">
+        <AppShell title={t("orders.title")}>
             <Helmet>
-                <title>Meus pedidos — Shopee Marketplace</title>
+                <title>{t("orders.title")} — Shopee</title>
                 <meta name="description" content="Acompanhe o status dos seus pedidos, recompre itens e veja o histórico de compras." />
             </Helmet>
             <div className="no-scrollbar flex gap-4 overflow-x-auto border-b border-border px-4 py-3 text-sm">
@@ -61,7 +63,7 @@ const OrdersPage = () => {
             {loading ? (
                 <div className="m-4 h-24 animate-pulse rounded-2xl bg-muted" />
             ) : list.length === 0 ? (
-                <p className="py-24 text-center text-sm text-muted-foreground">Nenhum pedido aqui ainda.</p>
+                <p className="py-24 text-center text-sm text-muted-foreground">{t("orders.none")}</p>
             ) : (
                 <div className="space-y-3 p-3">
                     {list.map((o) => (
