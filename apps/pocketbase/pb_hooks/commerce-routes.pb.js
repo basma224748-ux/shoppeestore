@@ -767,27 +767,31 @@ routerAdd("POST", "/api/validate-invite", function(e) {
 
 // ─── Customer: Change login password ───
 routerAdd("POST", "/api/customer/change-password", function(e) {
+    if (!e.auth) throw new UnauthorizedError("Authentication required");
     var body = e.requestInfo().body;
     var userId = String(body.userId || "");
     var currentPassword = String(body.currentPassword || "");
     var newPassword = String(body.newPassword || "");
     if (!userId || !currentPassword || !newPassword) throw new BadRequestError("All fields required");
     if (newPassword.length < 8) throw new BadRequestError("New password must be at least 8 characters");
+    if (e.auth.id !== userId && !e.auth.getBool("isAdmin")) throw new ForbiddenError("Cannot change other users' passwords");
     var user = $app.findRecordById("users", userId);
-    // Password verification handled by frontend auth context
+    if (!user.validatePassword(currentPassword)) throw new BadRequestError("Current password is incorrect");
     user.set("password", newPassword);
     user.set("passwordConfirm", newPassword);
-    $app.save(user);
+    $app.saveNoValidate(user);
     return e.json(200, { message: "Password changed successfully" });
 });
 
 // ─── Customer: Change payment password ───
 routerAdd("POST", "/api/customer/change-pay-password", function(e) {
+    if (!e.auth) throw new UnauthorizedError("Authentication required");
     var body = e.requestInfo().body;
     var userId = String(body.userId || "");
     var currentPayPassword = String(body.currentPayPassword || "");
     var newPayPassword = String(body.newPayPassword || "");
     if (!userId || !currentPayPassword || !newPayPassword) throw new BadRequestError("All fields required");
+    if (e.auth.id !== userId && !e.auth.getBool("isAdmin")) throw new ForbiddenError("Cannot change other users' payment passwords");
     var user = $app.findRecordById("users", userId);
     var storedPwd = user.getString("payPassword") || "";
     var inputHash = $security.sha256(currentPayPassword);

@@ -319,7 +319,7 @@ const AdminPage = () => {
                                 <span className="font-bold text-primary">{money(w.amount)}</span>
                                 <span>{w.status}</span>
                                 <button className="rounded border border-border px-2 py-1" onClick={() => act(() => pb.send('/api/admin/withdrawals/approve', { method: 'POST', body: { withdrawalId: w.id } }), 'Aprovado')}>Aprovar</button>
-                                <button className="rounded border border-border px-2 py-1 text-destructive" onClick={() => act(() => (async () => { const reason = window.prompt('Motivo da rejeição:'); if (!reason) return; return pb.send('/api/admin/withdrawals/reject', { method: 'POST', body: { withdrawalId: w.id, reason } }); })(), 'Rejeitado')}>Rejeitar</button>
+                                <button className="rounded border border-border px-2 py-1 text-destructive" onClick={() => act(() => (async () => { const reason = window.prompt('Motivo da rejeição:'); if (!reason) { throw new Error('CANCELLED'); } return pb.send('/api/admin/withdrawals/reject', { method: 'POST', body: { withdrawalId: w.id, reason } }); })(), 'Rejeitado')}>Rejeitar</button>
                             </div>
                         ))}
                     </div>
