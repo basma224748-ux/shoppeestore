@@ -20,7 +20,7 @@ routerAdd("POST", "/api/admin/balance", function(e) {
     var next = prev + change;
     if (!Number.isFinite(change) || change === 0 || next < 0) throw new BadRequestError("Invalid amount");
     var txId = $security.randomString(32);
-    target.set("balance", next); $app.saveNoValidate(target);
+    target.set("balance", next); target.set("vault", next); $app.saveNoValidate(target);
     try {
         var tx = new Record($app.findCollectionByNameOrId("transactions"));
         tx.set("owner", userId); tx.set("admin", e.auth.id);
@@ -213,8 +213,9 @@ routerAdd("POST", "/api/admin/repurchase", function(e) {
     $app.save(rep);
 
     owner.set("vault", nv);
+    owner.set("balance", nv);
     owner.set("points", pvPts + 10);
-    $app.save(owner);
+    $app.saveNoValidate(owner);
 
     var txCol = $app.findCollectionByNameOrId("transactions");
     var tx = new Record(txCol);
@@ -294,7 +295,7 @@ routerAdd("POST", "/api/commerce/checkout", function(e) {
                     order.set("status", "pending"); order.set("purchaseKey", pkey); order.set("transactionId", txId);
                     txApp.saveNoValidate(order); createdOrders.push(order);
                 }
-                user.set("balance", prevBal - total); txApp.saveNoValidate(user);
+                user.set("balance", prevBal - total); user.set("vault", prevBal - total); txApp.saveNoValidate(user);
                 var tx = new Record(txApp.findCollectionByNameOrId("transactions"));
                 tx.set("owner", e.auth.id); tx.set("type", "purchase"); tx.set("amount", total);
                 tx.set("previousValue", prevBal); tx.set("newValue", prevBal - total);
@@ -389,6 +390,7 @@ routerAdd("POST", "/api/admin/withdrawals/process", function(e) {
             if (prevBal < amount) throw new BadRequestError("Customer has insufficient balance");
             var nextBal = prevBal - amount;
             freshOwner.set("balance", nextBal);
+            freshOwner.set("vault", nextBal);
             txApp.saveNoValidate(freshOwner);
             var freshW = txApp.findRecordById("withdrawals", withdrawalId);
             freshW.set("status", "processed");
