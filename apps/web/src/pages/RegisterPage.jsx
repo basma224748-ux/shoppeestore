@@ -5,6 +5,7 @@ import pb from '@/lib/pocketbaseClient';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
 import ShopeeLogo from '@/components/ShopeeLogo';
+import { Eye, EyeOff } from 'lucide-react';
 
 const Field = ({ id, label, ...rest }) => (
     <div className="grid gap-2">
@@ -13,7 +14,7 @@ const Field = ({ id, label, ...rest }) => (
     </div>
 );
 
-const registrationError = (error) => {
+const registrationError = (t) => (error) => {
     const message = String(error?.response?.message || error?.message || '').toLowerCase();
     const fieldErrors = error?.response?.data || error?.data || {};
     const fieldNames = Object.keys(fieldErrors).join(' ').toLowerCase();
@@ -29,7 +30,10 @@ const registrationError = (error) => {
     if (message.includes('password') || message.includes('senha')) {
         return t('auth.register.error.password');
     }
-    return t('auth.register.error.generic');
+    if (message.includes('disabled') || message.includes('maintenance')) {
+        return t('auth.register.error.generic');
+    }
+    return error?.response?.message || error?.message || t('auth.register.error.generic');
 };
 
 const RegisterPage = () => {
@@ -39,6 +43,7 @@ const RegisterPage = () => {
     const [form, setForm] = useState({ username: '', email: '', password: '', payPassword: '', code: '' });
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
+    const [showPwd, setShowPwd] = useState(false);
     const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
     const submit = async (e) => {
@@ -64,7 +69,8 @@ const RegisterPage = () => {
             });
             navigate('/');
         } catch (err) {
-            setError(registrationError(err));
+            console.error('[register] error:', err);
+            setError(registrationError(t)(err));
         } finally {
             setBusy(false);
         }
@@ -86,7 +92,15 @@ const RegisterPage = () => {
                 <form onSubmit={submit} className="mt-6 space-y-4">
                     <Field id="u" label={t("auth.register.username")} required value={form.username} onChange={set('username')} />
                     <Field id="e" label={t("auth.register.email")} type="email" required value={form.email} onChange={set('email')} />
-                    <Field id="p" label={t("auth.register.password")} type="password" required minLength={8} value={form.password} onChange={set('password')} />
+                    <div className="grid gap-2">
+                        <label htmlFor="p" className="text-xs font-medium text-muted-foreground">{t("auth.register.password")}</label>
+                        <div className="relative">
+                            <input id="p" className="w-full rounded-xl border border-input px-4 py-3 pr-10 text-sm outline-none focus:border-primary" type={showPwd ? 'text' : 'password'} required minLength={8} value={form.password} onChange={set('password')} />
+                            <button type="button" tabIndex={-1} onClick={() => setShowPwd((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                                {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </button>
+                        </div>
+                    </div>
                     <Field id="pp" label={t("auth.register.payPassword")} type="password" required value={form.payPassword} onChange={set('payPassword')} />
                     <Field id="c" label={t("auth.register.inviteCode")} required placeholder="SHOPE2026" value={form.code} onChange={set('code')} />
                     {error && <p className="text-xs font-medium text-destructive">{error}</p>}
