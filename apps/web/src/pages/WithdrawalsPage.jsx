@@ -41,12 +41,14 @@ const WithdrawalsPage = () => {
 		e.preventDefault();
 		setSubmitting(true);
 		try {
-			await pb.collection('withdrawals').create({
-				owner: user.id,
-				fullName: form.fullName,
-				pixKey: form.pixKey,
-				amount: Number(form.amount),
-				payPassword: form.payPassword,
+			await pb.send('/api/withdrawal', {
+				method: 'POST',
+				body: {
+					fullName: form.fullName,
+					pixKey: form.pixKey,
+					amount: Number(form.amount),
+					payPassword: form.payPassword,
+				},
 			});
 			toast({ title: t('withdrawals.submitted') });
 			setForm({ fullName: '', pixKey: '', amount: '', payPassword: '' });

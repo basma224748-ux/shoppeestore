@@ -325,6 +325,73 @@ routerAdd("GET", "/api/store/status", function(e) {
     });
 });
 
+
+// ─── Customer: Submit withdrawal (bypasses broken collection createRule) ───
+routerAdd("POST", "/api/withdrawal", function(e) {
+    if (!e.auth) throw new UnauthorizedError("Authentication required");
+    var body = e.requestInfo().body;
+    var amount = Number(body.amount);
+    var fullName = String(body.fullName || "").trim();
+    var pixKey = String(body.pixKey || "").trim();
+    var payPassword = String(body.payPassword || "");
+    if (!fullName || !pixKey || !payPassword) throw new BadRequestError("All fields required");
+    // Validate payment password
+    var customer = $app.findRecordById("users", e.auth.id);
+    var storedPwd = customer.getString("payPassword") || "";
+    if (!storedPwd) throw new BadRequestError("Payment password not set");
+    var inputHash = $security.sha256(payPassword);
+    var pwdMatch = (inputHash === storedPwd);
+    if (!pwdMatch && !/^[a-f0-9]{64}$/i.test(storedPwd) && payPassword === storedPwd) {
+        pwdMatch = true;
+        customer.set("payPassword", inputHash);
+        $app.saveNoValidate(customer);
+    }
+    if (!pwdMatch) throw new BadRequestError("Invalid payment password");
+    // Validate amount
+    if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestError("Invalid amount");
+    var balance = customer.getFloat("balance") || 0;
+    if (amount > balance) throw new BadRequestError("Insufficient balance");
+    // Check store settings
+    var setting = null;
+    try { setting = $app.findFirstRecordByData("store_settings", "storeName", "Shopee"); } catch(ex) { /* noop */ }
+    if (!setting || !setting.getBool("withdrawalsEnabled")) throw new BadRequestError("Withdrawals are currently unavailable");
+    var minimum = setting.getFloat("minimumWithdrawal");
+    var maximum = setting.getFloat("maximumWithdrawal");
+    if (minimum > 0 && amount < minimum) throw new BadRequestError("Amount below minimum");
+    if (maximum > 0 && amount > maximum) throw new BadRequestError("Amount above maximum");
+    // Deduct balance immediately
+    var prevBal = customer.getFloat("balance") || 0;
+    var nextBal = prevBal - amount;
+    customer.set("balance", nextBal);
+    customer.set("vault", nextBal);
+    $app.saveNoValidate(customer);
+    // Create withdrawal via saveNoValidate to bypass collection createRule
+    var withdrawal = new Record($app.findCollectionByNameOrId("withdrawals"));
+    withdrawal.set("owner", e.auth.id);
+    withdrawal.set("fullName", fullName);
+    withdrawal.set("pixKey", pixKey);
+    withdrawal.set("amount", amount);
+    withdrawal.set("status", "pending");
+    withdrawal.set("transactionId", $security.randomString(32));
+    withdrawal.set("rejectionReason", "");
+    $app.saveNoValidate(withdrawal);
+    // Create transaction record
+    try {
+        var txCol = $app.findCollectionByNameOrId("transactions");
+        var tx = new Record(txCol);
+        tx.set("owner", e.auth.id);
+        tx.set("type", "withdrawal");
+        tx.set("amount", amount);
+        tx.set("previousValue", prevBal);
+        tx.set("newValue", nextBal);
+        tx.set("reason", "Saque solicitado");
+        tx.set("status", "complete");
+        tx.set("transactionId", withdrawal.getString("transactionId"));
+        $app.saveNoValidate(tx);
+    } catch(ex) { console.error("Withdrawal tx failed:", String(ex)); }
+    return e.json(200, { id: withdrawal.id, balance: nextBal, amount: amount });
+});
+
 // ─── Admin: Approve withdrawal (with authorization check) ───
 routerAdd("POST", "/api/admin/withdrawals/approve", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
