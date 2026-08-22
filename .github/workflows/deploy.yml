@@ -20,10 +20,10 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: cd apps/web && npm ci
+        run: npm ci
 
       - name: Build
-        run: cd apps/web && npm run build
+        run: npm run build --workspace=apps/web
 
       - name: Deploy to Hostinger via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.0.0
@@ -31,8 +31,8 @@ jobs:
           server: ${{ secrets.FTP_HOST }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          local-dir: ./apps/web/dist/
-          server-dir: /public_html/
+          local-dir: ./dist/apps/web/
+          server-dir: /
           exclude: |
             .git*
             .DS_Store
