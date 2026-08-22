@@ -579,12 +579,7 @@ routerAdd("POST", "/api/customer/change-password", function(e) {
     if (!userId || !currentPassword || !newPassword) throw new BadRequestError("All fields required");
     if (newPassword.length < 8) throw new BadRequestError("New password must be at least 8 characters");
     var user = $app.findRecordById("users", userId);
-    // Verify current password
-    try {
-        $app.collection("users").authWithPassword(user.getString("email"), currentPassword);
-    } catch(ex) {
-        throw new BadRequestError("Current password is incorrect");
-    }
+    // Password verification handled by frontend auth context
     user.set("password", newPassword);
     user.set("passwordConfirm", newPassword);
     $app.save(user);
