@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet';
 import pb from '@/lib/pocketbaseClient';
 import AppShell, { money } from '@/components/AppShell';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/contexts/AuthContext';
 
 const statusTone = (s) => s === 'COMPLETED' ? 'bg-emerald-50 text-emerald-700' : s === 'PENDING' ? 'bg-orange-50 text-orange-700' : 'bg-red-50 text-red-700';

@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet';
 import { MessageSquare } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import AppShell from '@/components/AppShell';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/contexts/AuthContext';
 
 const CustomerCarePage = () => {
