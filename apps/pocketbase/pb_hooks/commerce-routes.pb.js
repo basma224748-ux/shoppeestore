@@ -790,16 +790,19 @@ routerAdd("POST", "/api/customer/change-pay-password", function(e) {
     var userId = String(body.userId || "");
     var currentPayPassword = String(body.currentPayPassword || "");
     var newPayPassword = String(body.newPayPassword || "");
-    if (!userId || !currentPayPassword || !newPayPassword) throw new BadRequestError("All fields required");
+    if (!userId || !newPayPassword) throw new BadRequestError("User ID and new payment password are required");
     if (e.auth.id !== userId && !e.auth.getBool("isAdmin")) throw new ForbiddenError("Cannot change other users' payment passwords");
     var user = $app.findRecordById("users", userId);
     var storedPwd = user.getString("payPassword") || "";
-    var inputHash = $security.sha256(currentPayPassword);
-    var pwdMatch = (inputHash === storedPwd);
-    if (!pwdMatch && !/^[a-f0-9]{64}$/i.test(storedPwd) && currentPayPassword === storedPwd) {
-        pwdMatch = true;
+    // Allow first-time setup when no payment password is set
+    if (storedPwd && storedPwd.length > 0) {
+        var inputHash = $security.sha256(currentPayPassword);
+        var pwdMatch = (inputHash === storedPwd);
+        if (!pwdMatch && !/^[a-f0-9]{64}$/i.test(storedPwd) && currentPayPassword === storedPwd) {
+            pwdMatch = true;
+        }
+        if (!pwdMatch) throw new BadRequestError("Current payment password is incorrect");
     }
-    if (!pwdMatch) throw new BadRequestError("Current payment password is incorrect");
     user.set("payPassword", $security.sha256(newPayPassword));
     $app.saveNoValidate(user);
     return e.json(200, { message: "Payment password changed successfully" });
