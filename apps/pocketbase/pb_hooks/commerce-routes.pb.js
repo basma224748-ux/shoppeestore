@@ -412,45 +412,6 @@ routerAdd("POST", "/api/withdrawal", function(e) {
     return e.json(200, result);
 });
 
-// ─── Admin: Approve withdrawal (with authorization check) ───
-routerAdd("POST", "/api/admin/withdrawals/approve", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
-    var body = e.requestInfo().body;
-    var withdrawalId = String(body.withdrawalId || "");
-    if (!withdrawalId) throw new BadRequestError("Withdrawal ID required");
-    var withdrawal = $app.findRecordById("withdrawals", withdrawalId);
-    if (withdrawal.getString("status") !== "pending") throw new BadRequestError("Withdrawal is not pending");
-    var ownerId = withdrawal.getString("owner");
-    var owner = $app.findRecordById("users", ownerId);
-    if (e.auth.getString("role") !== "MAIN_ADMIN" && owner.getString("adminId") !== e.auth.id) {
-        throw new ForbiddenError("Customer is outside your assignment");
-    }
-    withdrawal.set("status", "approved");
-    $app.saveNoValidate(withdrawal);
-    return e.json(200, { id: withdrawal.id, status: "approved", amount: withdrawal.getFloat("amount") });
-});
-
-// ─── Admin: Reject withdrawal (with authorization check) ───
-routerAdd("POST", "/api/admin/withdrawals/reject", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
-    var body = e.requestInfo().body;
-    var withdrawalId = String(body.withdrawalId || "");
-    var reason = String(body.reason || "").trim();
-    if (!withdrawalId) throw new BadRequestError("Withdrawal ID required");
-    if (!reason) throw new BadRequestError("Rejection reason required");
-    var withdrawal = $app.findRecordById("withdrawals", withdrawalId);
-    if (withdrawal.getString("status") !== "pending") throw new BadRequestError("Withdrawal is not pending");
-    var ownerId = withdrawal.getString("owner");
-    var owner = $app.findRecordById("users", ownerId);
-    if (e.auth.getString("role") !== "MAIN_ADMIN" && owner.getString("adminId") !== e.auth.id) {
-        throw new ForbiddenError("Customer is outside your assignment");
-    }
-    withdrawal.set("status", "rejected");
-    withdrawal.set("rejectionReason", reason);
-    $app.saveNoValidate(withdrawal);
-    return e.json(200, { id: withdrawal.id, status: "rejected" });
-});
-
 // ─── Admin: Process approved withdrawal (balance already deducted on creation) ───
 routerAdd("POST", "/api/admin/withdrawals/process", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
