@@ -917,10 +917,11 @@ routerAdd("POST", "/api/admin/products", function(e) {
 });
 
 // ─── Admin: Update product ───
-routerAdd("PATCH", "/api/admin/products/:id", function(e) {
+routerAdd("POST", "/api/admin/products/update", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
-    var id = e.requestInfo().routerParams.id;
     var body = e.requestInfo().body;
+    var id = String(body.id || "");
+    if (!id) throw new BadRequestError("Product ID required");
     var rec = $app.findRecordById("products", id);
     if (body.title !== undefined) rec.set("title", String(body.title));
     if (body.price !== undefined) rec.set("price", Number(body.price));
@@ -936,9 +937,10 @@ routerAdd("PATCH", "/api/admin/products/:id", function(e) {
 });
 
 // ─── Admin: Delete product ───
-routerAdd("DELETE", "/api/admin/products/:id", function(e) {
+routerAdd("POST", "/api/admin/products/delete", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
-    var id = e.requestInfo().routerParams.id;
+    var id = String(e.requestInfo().body.id || "");
+    if (!id) throw new BadRequestError("Product ID required");
     $app.deleteRecord("products", id);
     return e.json(200, { message: "Product deleted" });
 });
@@ -964,9 +966,10 @@ routerAdd("POST", "/api/admin/categories", function(e) {
 });
 
 // ─── Admin: Delete category ───
-routerAdd("DELETE", "/api/admin/categories/:id", function(e) {
+routerAdd("POST", "/api/admin/categories/delete", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
-    var id = e.requestInfo().routerParams.id;
+    var id = String(e.requestInfo().body.id || "");
+    if (!id) throw new BadRequestError("Category ID required");
     $app.deleteRecord("categories", id);
     return e.json(200, { message: "Category deleted" });
 });
@@ -989,10 +992,11 @@ routerAdd("GET", "/api/admin/orders", function(e) {
 });
 
 // ─── Admin: Update order status ───
-routerAdd("PATCH", "/api/admin/orders/:id", function(e) {
+routerAdd("POST", "/api/admin/orders/update", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
-    var id = e.requestInfo().routerParams.id;
     var body = e.requestInfo().body;
+    var id = String(body.id || "");
+    if (!id) throw new BadRequestError("Order ID required");
     var rec = $app.findRecordById("orders", id);
     if (body.status !== undefined) rec.set("status", String(body.status));
     $app.saveNoValidate(rec);
@@ -1000,10 +1004,11 @@ routerAdd("PATCH", "/api/admin/orders/:id", function(e) {
 });
 
 // ─── Admin: Update user (e.g. telegram link) ───
-routerAdd("PATCH", "/api/admin/users/:id", function(e) {
+routerAdd("POST", "/api/admin/users/update", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
-    var id = e.requestInfo().routerParams.id;
     var body = e.requestInfo().body;
+    var id = String(body.id || "");
+    if (!id) throw new BadRequestError("User ID required");
     var rec = $app.findRecordById("users", id);
     if (body.telegram !== undefined) rec.set("telegram", String(body.telegram));
     if (body.active !== undefined) rec.set("active", body.active);

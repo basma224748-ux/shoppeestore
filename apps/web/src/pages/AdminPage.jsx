@@ -221,10 +221,10 @@ const AdminPage = () => {
                                 <span className="text-xs font-bold text-primary">{money(p.price)}</span>
                                 <button className="rounded border border-border px-2 py-1 text-[11px]" onClick={() => navigator.clipboard.writeText(`${window.location.origin}${p.productUrl || `/product/${p.id}`}`)}>Link</button>
                                 <button className="rounded border border-border px-2 py-1 text-[11px]"
-                                    onClick={() => act(() => pb.send(`/api/admin/products/${p.id}`, { method: 'PATCH', body: { active: !p.active } }), 'Atualizado')}>
+                                    onClick={() => act(() => pb.send('/api/admin/products/update', { method: 'POST', body: { id: p.id, active: !p.active } }), 'Atualizado')}>
                                     {p.active ? 'Ativo' : 'Inativo'}
                                 </button>
-                                <button className="text-[11px] text-destructive" onClick={() => act(() => pb.send(`/api/admin/products/${p.id}`, { method: 'DELETE' }), 'Removido')}>Excluir</button>
+                                <button className="text-[11px] text-destructive" onClick={() => act(() => pb.send('/api/admin/products/delete', { method: 'POST', body: { id: p.id } }), 'Removido')}>Excluir</button>
                             </div>
                         ))}
                     </div>
@@ -240,7 +240,7 @@ const AdminPage = () => {
                         {data.categories.map((c) => (
                             <div key={c.id} className="flex items-center justify-between rounded-xl border border-border p-2.5 text-sm">
                                 {c.name}
-                                <button className="text-xs text-destructive" onClick={() => act(() => pb.send(`/api/admin/categories/${c.id}`, { method: 'DELETE' }), 'Removida')}>Excluir</button>
+                                <button className="text-xs text-destructive" onClick={() => act(() => pb.send('/api/admin/categories/delete', { method: 'POST', body: { id: c.id } }), 'Removida')}>Excluir</button>
                             </div>
                         ))}
                     </div>
@@ -257,7 +257,7 @@ const AdminPage = () => {
                                     <button className="rounded border border-border px-2 py-1 text-xs"
                                         onClick={() => {
                                             const link = window.prompt('Link do Telegram', u.telegram || '');
-                                            if (link !== null) act(() => pb.send(`/api/admin/users/${u.id}`, { method: 'PATCH', body: { telegram: link } }), 'Telegram salvo');
+                                            if (link !== null) act(() => pb.send('/api/admin/users/update', { method: 'POST', body: { id: u.id, telegram: link } }), 'Telegram salvo');
                                         }}>Telegram</button>
                                     <button className="rounded border border-border px-2 py-1 text-xs"
                                         onClick={() => {
@@ -283,7 +283,7 @@ const AdminPage = () => {
                                 <span className="line-clamp-1 flex-1">{o.titleSnapshot}</span>
                                 <span className="font-bold text-primary">{money(o.total)}</span>
                                 <select className="rounded border border-input px-1 py-1" value={o.status}
-                                    onChange={(e) => act(() => pb.send(`/api/admin/orders/${o.id}`, { method: 'PATCH', body: { status: e.target.value } }), 'Status atualizado')}>
+                                    onChange={(e) => act(() => pb.send('/api/admin/orders/update', { method: 'POST', body: { id: o.id, status: e.target.value } }), 'Status atualizado')}>
                                     {['pending', 'complete', 'pickup', 'repurchased'].map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
                                 </select>
                             </div>
