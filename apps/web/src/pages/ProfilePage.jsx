@@ -40,7 +40,7 @@ const ProfilePage = () => {
         setPwdBusy(true);
         try {
             await pb.send('/api/customer/change-password', {
-                method: 'POST', body: { currentPassword: pwdForm.currentPassword, newPassword: pwdForm.newPassword },
+                method: 'POST', body: { userId: user.id, currentPassword: pwdForm.currentPassword, newPassword: pwdForm.newPassword },
             });
             toast({ title: 'Senha alterada com sucesso' });
             setShowPasswordModal(false);
@@ -59,7 +59,7 @@ const ProfilePage = () => {
         setPwdBusy(true);
         try {
             await pb.send('/api/customer/change-pay-password', {
-                method: 'POST', body: { currentPayPassword: payPwdForm.currentPayPassword, newPayPassword: payPwdForm.newPayPassword },
+                method: 'POST', body: { userId: user.id, currentPayPassword: payPwdForm.currentPayPassword, newPayPassword: payPwdForm.newPayPassword },
             });
             toast({ title: 'Senha de pagamento alterada com sucesso' });
             setShowPayPwdModal(false);

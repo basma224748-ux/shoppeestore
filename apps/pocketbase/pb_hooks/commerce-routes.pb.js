@@ -572,14 +572,14 @@ routerAdd("POST", "/api/validate-invite", function(e) {
 
 // ─── Customer: Change login password ───
 routerAdd("POST", "/api/customer/change-password", function(e) {
-    if (!e.auth) throw new UnauthorizedError("Authentication required");
     var body = e.requestInfo().body;
+    var userId = String(body.userId || "");
     var currentPassword = String(body.currentPassword || "");
     var newPassword = String(body.newPassword || "");
-    if (!currentPassword || !newPassword) throw new BadRequestError("Both current and new password are required");
+    if (!userId || !currentPassword || !newPassword) throw new BadRequestError("All fields required");
     if (newPassword.length < 8) throw new BadRequestError("New password must be at least 8 characters");
-    var user = $app.findRecordById("users", e.auth.id);
-    // Verify current password using PocketBase's built-in auth
+    var user = $app.findRecordById("users", userId);
+    // Verify current password
     try {
         $app.collection("users").authWithPassword(user.getString("email"), currentPassword);
     } catch(ex) {
@@ -593,12 +593,12 @@ routerAdd("POST", "/api/customer/change-password", function(e) {
 
 // ─── Customer: Change payment password ───
 routerAdd("POST", "/api/customer/change-pay-password", function(e) {
-    if (!e.auth) throw new UnauthorizedError("Authentication required");
     var body = e.requestInfo().body;
+    var userId = String(body.userId || "");
     var currentPayPassword = String(body.currentPayPassword || "");
     var newPayPassword = String(body.newPayPassword || "");
-    if (!currentPayPassword || !newPayPassword) throw new BadRequestError("Both current and new payment password are required");
-    var user = $app.findRecordById("users", e.auth.id);
+    if (!userId || !currentPayPassword || !newPayPassword) throw new BadRequestError("All fields required");
+    var user = $app.findRecordById("users", userId);
     var storedPwd = user.getString("payPassword") || "";
     var inputHash = $security.sha256(currentPayPassword);
     var pwdMatch = (inputHash === storedPwd);
