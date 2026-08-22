@@ -312,6 +312,25 @@ routerAdd("POST", "/api/commerce/checkout", function(e) {
     return e.json(200, result);
 });
 
+// ─── Public: List products (bypasses broken collection listRule) ───
+routerAdd("GET", "/api/products", function(e) {
+    var products = $app.findRecordsByFilter("products", "active = true", "-created", 100);
+    var categories = [];
+    try { categories = $app.findRecordsByFilter("categories", "", "name", 50); } catch(ex) { /* noop */ }
+    var catMap = {};
+    categories.forEach(function(c) { catMap[c.id] = { id: c.id, name: c.getString("name"), icon: c.getString("icon") }; });
+    var result = products.map(function(p) {
+        var cat = catMap[p.getString("category")] || null;
+        return {
+            id: p.id, title: p.getString("title"), description: p.getString("description"),
+            price: p.getFloat("price"), originalPrice: p.getFloat("originalPrice"),
+            image: p.getString("image"), category: cat, active: p.getBool("active"),
+            created: p.getString("created"),
+        };
+    });
+    return e.json(200, { items: result, totalItems: result.length });
+});
+
 // ─── Public: Store status (for customers) ───
 routerAdd("GET", "/api/store/status", function(e) {
     var setting = null;

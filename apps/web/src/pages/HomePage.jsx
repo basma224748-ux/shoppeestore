@@ -26,8 +26,12 @@ const HomePage = () => {
     useEffect(() => {
         let alive = true;
         Promise.all([
-            pb.collection('products').getFullList({ filter: 'active = true', sort: '-created' }),
-            pb.collection('categories').getFullList({ sort: 'created' }),
+            pb.send('/api/products').then(r => r.items || []),
+            pb.send('/api/products').then(r => {
+                const cats = new Map();
+                (r.items || []).forEach(p => { if (p.category) cats.set(p.category.id, p.category); });
+                return Array.from(cats.values());
+            }),
         ])
             .then(([p, c]) => {
                 if (!alive) return;
