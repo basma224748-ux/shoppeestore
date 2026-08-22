@@ -85,7 +85,26 @@ const AdminPage = () => {
                 const [users, products, categories, orders, withdrawals, invitations, loginRequests = []] = result;
                 setData({ users, products, categories, orders, withdrawals, invitations, loginRequests });
             })
-            .catch(() => {});
+            .catch(async (err) => {
+                // If 403, token may be stale — try to refresh auth and retry once
+                if (String(err?.status) === '403' || String(err?.message || '').includes('403')) {
+                    try {
+                        await pb.collection('users').authRefresh();
+                        // Retry load after refresh
+                        const result = await Promise.all([
+                            pb.send('/api/admin/users').then(r => r.items || []),
+                            pb.send('/api/admin/products').then(r => r.items || []),
+                            pb.send('/api/admin/categories').then(r => r.items || []),
+                            pb.send('/api/admin/orders').then(r => r.items || []),
+                            pb.send('/api/admin/withdrawals').then(r => r.items || []),
+                            pb.send('/api/admin/invitations').then(r => r.items || []),
+                            ...(user?.role === 'MAIN_ADMIN' ? [pb.send('/api/admin/login-requests').then(r => r.items || [])] : []),
+                        ]);
+                        const [users, products, categories, orders, withdrawals, invitations, loginRequests = []] = result;
+                        setData({ users, products, categories, orders, withdrawals, invitations, loginRequests });
+                    } catch { /* refresh failed, user needs to log out/in */ }
+                }
+            });
     }, [user?.role]);
 
     useEffect(() => {
