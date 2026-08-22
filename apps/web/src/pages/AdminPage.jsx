@@ -73,13 +73,13 @@ const AdminPage = () => {
 
     const load = useCallback(() => {
         Promise.all([
-            pb.collection('users').getFullList({ sort: '-created' }),
-            pb.collection('products').getFullList({ sort: '-created' }),
-            pb.collection('categories').getFullList(),
-            pb.collection('orders').getFullList({ sort: '-created' }),
+            pb.send('/api/admin/users').then(r => r.items || []),
+            pb.send('/api/admin/products').then(r => r.items || []),
+            pb.send('/api/admin/categories').then(r => r.items || []),
+            pb.send('/api/admin/orders').then(r => r.items || []),
             pb.send('/api/admin/withdrawals').then(r => r.items || []),
             pb.send('/api/admin/invitations').then(r => r.items || []),
-            ...(user?.role === 'MAIN_ADMIN' ? [pb.collection('admin_login_requests').getFullList({ sort: '-created', expand: 'admin' })] : []),
+            ...(user?.role === 'MAIN_ADMIN' ? [pb.send('/api/admin/login-requests').then(r => r.items || [])] : []),
         ])
             .then((result) => {
                 const [users, products, categories, orders, withdrawals, invitations, loginRequests = []] = result;
@@ -191,9 +191,9 @@ const AdminPage = () => {
                             <button className="w-full rounded-lg brand-gradient py-2 text-sm font-bold text-white"
                                 onClick={() => act(() => {
                                     const s = (product.title || 'product').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 140) || 'product';
-                                    return pb.collection('products').create({
-                                        ...product, price: Number(product.price), originalPrice: Number(product.originalPrice), active: true,
-                                        slug: s, productUrl: `/product/${s}`,
+                                    return pb.send('/api/admin/products', {
+                                        method: 'POST',
+                                        body: { ...product, price: Number(product.price), originalPrice: Number(product.originalPrice), active: true, slug: s, productUrl: `/product/${s}` },
                                     }).then((created) => {
                                         setCreatedProductLink(`${window.location.origin}${created.productUrl}`);
                                         setProduct({ title: '', price: '', originalPrice: '', image: '', category: '', description: '' });
@@ -221,10 +221,10 @@ const AdminPage = () => {
                                 <span className="text-xs font-bold text-primary">{money(p.price)}</span>
                                 <button className="rounded border border-border px-2 py-1 text-[11px]" onClick={() => navigator.clipboard.writeText(`${window.location.origin}${p.productUrl || `/product/${p.id}`}`)}>Link</button>
                                 <button className="rounded border border-border px-2 py-1 text-[11px]"
-                                    onClick={() => act(() => pb.collection('products').update(p.id, { active: !p.active }), 'Atualizado')}>
+                                    onClick={() => act(() => pb.send(`/api/admin/products/${p.id}`, { method: 'PATCH', body: { active: !p.active } }), 'Atualizado')}>
                                     {p.active ? 'Ativo' : 'Inativo'}
                                 </button>
-                                <button className="text-[11px] text-destructive" onClick={() => act(() => pb.collection('products').delete(p.id), 'Removido')}>Excluir</button>
+                                <button className="text-[11px] text-destructive" onClick={() => act(() => pb.send(`/api/admin/products/${p.id}`, { method: 'DELETE' }), 'Removido')}>Excluir</button>
                             </div>
                         ))}
                     </div>
@@ -235,12 +235,12 @@ const AdminPage = () => {
                         <div className="flex gap-2">
                             <input className={input} placeholder="Nova categoria" value={category} onChange={(e) => setCategory(e.target.value)} />
                             <button className="rounded-lg brand-gradient px-4 text-sm font-bold text-white"
-                                onClick={() => act(() => pb.collection('categories').create({ name: category }).then(() => setCategory('')), 'Categoria criada')}>Add</button>
+                                onClick={() => act(() => pb.send('/api/admin/categories', { method: 'POST', body: { name: category } }).then(() => setCategory('')), 'Categoria criada')}>Add</button>
                         </div>
                         {data.categories.map((c) => (
                             <div key={c.id} className="flex items-center justify-between rounded-xl border border-border p-2.5 text-sm">
                                 {c.name}
-                                <button className="text-xs text-destructive" onClick={() => act(() => pb.collection('categories').delete(c.id), 'Removida')}>Excluir</button>
+                                <button className="text-xs text-destructive" onClick={() => act(() => pb.send(`/api/admin/categories/${c.id}`, { method: 'DELETE' }), 'Removida')}>Excluir</button>
                             </div>
                         ))}
                     </div>
@@ -257,7 +257,7 @@ const AdminPage = () => {
                                     <button className="rounded border border-border px-2 py-1 text-xs"
                                         onClick={() => {
                                             const link = window.prompt('Link do Telegram', u.telegram || '');
-                                            if (link !== null) act(() => pb.collection('users').update(u.id, { telegram: link }), 'Telegram salvo');
+                                            if (link !== null) act(() => pb.send(`/api/admin/users/${u.id}`, { method: 'PATCH', body: { telegram: link } }), 'Telegram salvo');
                                         }}>Telegram</button>
                                     <button className="rounded border border-border px-2 py-1 text-xs"
                                         onClick={() => {
@@ -283,7 +283,7 @@ const AdminPage = () => {
                                 <span className="line-clamp-1 flex-1">{o.titleSnapshot}</span>
                                 <span className="font-bold text-primary">{money(o.total)}</span>
                                 <select className="rounded border border-input px-1 py-1" value={o.status}
-                                    onChange={(e) => act(() => pb.collection('orders').update(o.id, { status: e.target.value }), 'Status atualizado')}>
+                                    onChange={(e) => act(() => pb.send(`/api/admin/orders/${o.id}`, { method: 'PATCH', body: { status: e.target.value } }), 'Status atualizado')}>
                                     {['pending', 'complete', 'pickup', 'repurchased'].map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
                                 </select>
                             </div>

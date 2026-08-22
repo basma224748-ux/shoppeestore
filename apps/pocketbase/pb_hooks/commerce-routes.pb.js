@@ -838,3 +838,193 @@ routerAdd("POST", "/api/admin/change-user-pay-password", function(e) {
     $app.saveNoValidate(target);
     return e.json(200, { message: "User payment password changed successfully" });
 });
+
+// ═══════════════════════════════════════════
+// ADMIN CRUD ROUTES (bypass broken collection rules)
+// ═══════════════════════════════════════════
+
+// ─── Admin: List all users ───
+routerAdd("GET", "/api/admin/users", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var items = $app.findRecordsByFilter("users", "", "-created");
+    var safe = items.map(function(r) {
+        return {
+            id: r.id,
+            username: r.getString("username"),
+            email: r.getString("email"),
+            balance: r.getFloat("balance"),
+            vault: r.getFloat("vault"),
+            points: r.getInt("points"),
+            isAdmin: r.getBool("isAdmin"),
+            role: r.getString("role"),
+            active: r.getBool("active"),
+            telegram: r.getString("telegram"),
+            adminId: r.getString("adminId"),
+            created: r.getString("created"),
+            inviteCode: r.getString("inviteCode"),
+        };
+    });
+    return e.json(200, { items: safe, totalItems: safe.length });
+});
+
+// ─── Admin: List all products ───
+routerAdd("GET", "/api/admin/products", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var items = $app.findRecordsByFilter("products", "", "-created");
+    var safe = items.map(function(r) {
+        return {
+            id: r.id,
+            title: r.getString("title"),
+            price: r.getFloat("price"),
+            originalPrice: r.getFloat("originalPrice"),
+            image: r.getString("image"),
+            category: r.getString("category"),
+            description: r.getString("description"),
+            slug: r.getString("slug"),
+            productUrl: r.getString("productUrl"),
+            active: r.getBool("active"),
+            created: r.getString("created"),
+        };
+    });
+    return e.json(200, { items: safe, totalItems: safe.length });
+});
+
+// ─── Admin: Create product ───
+routerAdd("POST", "/api/admin/products", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var body = e.requestInfo().body;
+    var rec = new Record($app.findCollectionByNameOrId("products"));
+    rec.set("title", String(body.title || ""));
+    rec.set("price", Number(body.price) || 0);
+    rec.set("originalPrice", Number(body.originalPrice) || 0);
+    rec.set("image", String(body.image || ""));
+    rec.set("category", String(body.category || ""));
+    rec.set("description", String(body.description || ""));
+    rec.set("slug", String(body.slug || ""));
+    rec.set("productUrl", String(body.productUrl || ""));
+    rec.set("active", body.active !== undefined ? body.active : true);
+    $app.saveNoValidate(rec);
+    return e.json(200, {
+        id: rec.id, title: rec.getString("title"), price: rec.getFloat("price"),
+        originalPrice: rec.getFloat("originalPrice"), image: rec.getString("image"),
+        category: rec.getString("category"), description: rec.getString("description"),
+        slug: rec.getString("slug"), productUrl: rec.getString("productUrl"),
+        active: rec.getBool("active"), created: rec.getString("created"),
+    });
+});
+
+// ─── Admin: Update product ───
+routerAdd("PATCH", "/api/admin/products/:id", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var id = e.requestInfo().routerParams.id;
+    var body = e.requestInfo().body;
+    var rec = $app.findRecordById("products", id);
+    if (body.title !== undefined) rec.set("title", String(body.title));
+    if (body.price !== undefined) rec.set("price", Number(body.price));
+    if (body.originalPrice !== undefined) rec.set("originalPrice", Number(body.originalPrice));
+    if (body.image !== undefined) rec.set("image", String(body.image));
+    if (body.category !== undefined) rec.set("category", String(body.category));
+    if (body.description !== undefined) rec.set("description", String(body.description));
+    if (body.slug !== undefined) rec.set("slug", String(body.slug));
+    if (body.productUrl !== undefined) rec.set("productUrl", String(body.productUrl));
+    if (body.active !== undefined) rec.set("active", body.active);
+    $app.saveNoValidate(rec);
+    return e.json(200, { id: rec.id, message: "Product updated" });
+});
+
+// ─── Admin: Delete product ───
+routerAdd("DELETE", "/api/admin/products/:id", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var id = e.requestInfo().routerParams.id;
+    $app.deleteRecord("products", id);
+    return e.json(200, { message: "Product deleted" });
+});
+
+// ─── Admin: List all categories ───
+routerAdd("GET", "/api/admin/categories", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var items = $app.findRecordsByFilter("categories", "", "name");
+    var safe = items.map(function(r) { return { id: r.id, name: r.getString("name") }; });
+    return e.json(200, { items: safe, totalItems: safe.length });
+});
+
+// ─── Admin: Create category ───
+routerAdd("POST", "/api/admin/categories", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var body = e.requestInfo().body;
+    var name = String(body.name || "").trim();
+    if (!name) throw new BadRequestError("Category name required");
+    var rec = new Record($app.findCollectionByNameOrId("categories"));
+    rec.set("name", name);
+    $app.saveNoValidate(rec);
+    return e.json(200, { id: rec.id, name: rec.getString("name") });
+});
+
+// ─── Admin: Delete category ───
+routerAdd("DELETE", "/api/admin/categories/:id", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var id = e.requestInfo().routerParams.id;
+    $app.deleteRecord("categories", id);
+    return e.json(200, { message: "Category deleted" });
+});
+
+// ─── Admin: List all orders ───
+routerAdd("GET", "/api/admin/orders", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var items = $app.findRecordsByFilter("orders", "", "-created");
+    var safe = items.map(function(r) {
+        return {
+            id: r.id,
+            owner: r.getString("owner"),
+            titleSnapshot: r.getString("titleSnapshot"),
+            total: r.getFloat("total"),
+            status: r.getString("status"),
+            created: r.getString("created"),
+        };
+    });
+    return e.json(200, { items: safe, totalItems: safe.length });
+});
+
+// ─── Admin: Update order status ───
+routerAdd("PATCH", "/api/admin/orders/:id", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var id = e.requestInfo().routerParams.id;
+    var body = e.requestInfo().body;
+    var rec = $app.findRecordById("orders", id);
+    if (body.status !== undefined) rec.set("status", String(body.status));
+    $app.saveNoValidate(rec);
+    return e.json(200, { id: rec.id, message: "Order updated" });
+});
+
+// ─── Admin: Update user (e.g. telegram link) ───
+routerAdd("PATCH", "/api/admin/users/:id", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var id = e.requestInfo().routerParams.id;
+    var body = e.requestInfo().body;
+    var rec = $app.findRecordById("users", id);
+    if (body.telegram !== undefined) rec.set("telegram", String(body.telegram));
+    if (body.active !== undefined) rec.set("active", body.active);
+    $app.saveNoValidate(rec);
+    return e.json(200, { id: rec.id, message: "User updated" });
+});
+
+// ─── Admin: List login requests ───
+routerAdd("GET", "/api/admin/login-requests", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    if (e.auth.getString("role") !== "MAIN_ADMIN") throw new ForbiddenError("MAIN_ADMIN access required");
+    var items = $app.findRecordsByFilter("admin_login_requests", "", "-created");
+    var safe = items.map(function(r) {
+        var adminRecord = null;
+        try { adminRecord = $app.findRecordById("users", r.getString("admin")); } catch(ex) {}
+        return {
+            id: r.id,
+            admin: r.getString("admin"),
+            requestId: r.getString("requestId"),
+            status: r.getString("status"),
+            expiresAt: r.getString("expiresAt"),
+            created: r.getString("created"),
+            expand: adminRecord ? { admin: { username: adminRecord.getString("username") } } : {},
+        };
+    });
+    return e.json(200, { items: safe, totalItems: safe.length });
+});
