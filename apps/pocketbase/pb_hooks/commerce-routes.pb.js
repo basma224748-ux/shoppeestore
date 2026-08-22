@@ -941,8 +941,10 @@ routerAdd("POST", "/api/admin/products/delete", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
     var id = String(e.requestInfo().body.id || "");
     if (!id) throw new BadRequestError("Product ID required");
-    var rec = $app.findRecordById("products", id);
-    $app.delete("products", rec);
+    $app.runInTransaction(function(txApp) {
+        var rec = txApp.findRecordById("products", id);
+        txApp.delete("products", rec);
+    });
     return e.json(200, { message: "Product deleted" });
 });
 
@@ -971,8 +973,10 @@ routerAdd("POST", "/api/admin/categories/delete", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
     var id = String(e.requestInfo().body.id || "");
     if (!id) throw new BadRequestError("Category ID required");
-    var rec = $app.findRecordById("categories", id);
-    $app.delete("categories", rec);
+    $app.runInTransaction(function(txApp) {
+        var rec = txApp.findRecordById("categories", id);
+        txApp.delete("categories", rec);
+    });
     return e.json(200, { message: "Category deleted" });
 });
 
