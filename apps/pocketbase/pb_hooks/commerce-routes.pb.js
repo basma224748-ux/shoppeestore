@@ -1,12 +1,23 @@
 /// <reference path="../pb_data/types.d.ts" />
 
+// ─── Admin auth: accepts both custom login (users.isAdmin) and PocketBase superuser tokens ───
+function isAdminAuth(e) {
+    if (!e || !e.auth) return false;
+    if (e.auth.getBool("isAdmin")) return true;
+    // PocketBase superuser tokens have collectionId !== '_pb_users_auth_'
+    var cid = e.auth.collectionId || "";
+    if (cid && cid !== "_pb_users_auth_") return true;
+    return false;
+}
+function requireAdmin(e) { if (!isAdminAuth(e)) throw new ForbiddenError("Admin access required"); }
+
 // ═══════════════════════════════════════════
 // ROUTES
 // ═══════════════════════════════════════════
 
 // ─── Admin: Adjust customer balance ───
 routerAdd("POST", "/api/admin/balance", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var userId = String(body.userId || "");
     var change = Number(body.change);
@@ -35,7 +46,7 @@ routerAdd("POST", "/api/admin/balance", function(e) {
 
 // ─── Admin: Adjust customer points ───
 routerAdd("POST", "/api/admin/points", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var userId = String(body.userId || "");
     var change = Number(body.change);
@@ -183,7 +194,7 @@ routerAdd("POST", "/api/admin/login/verify", function(e) {
 
 // ─── Admin: Create repurchase ───
 routerAdd("POST", "/api/admin/repurchase", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var ownerId = String(body.customerId || "");
     var orderId = String(body.orderId || "");
@@ -414,7 +425,7 @@ routerAdd("POST", "/api/withdrawal", function(e) {
 
 // ─── Admin: Process approved withdrawal (balance already deducted on creation) ───
 routerAdd("POST", "/api/admin/withdrawals/process", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var withdrawalId = String(body.withdrawalId || "");
     if (!withdrawalId) throw new BadRequestError("Withdrawal ID required");
@@ -439,7 +450,7 @@ routerAdd("GET", "/api/customer-care", function(e) {
     if (!e.auth) throw new UnauthorizedError("Authentication required");
     var qi = e.requestInfo().query || {};
     var customerId = String(qi.customerId || e.auth.id);
-    if (e.auth.id !== customerId && !e.auth.getBool("isAdmin")) throw new ForbiddenError("Access denied");
+    if (e.auth.id !== customerId && !isAdminAuth(e)) throw new ForbiddenError("Access denied");
     var customer = $app.findRecordById("users", customerId);
     var adminId = customer.getString("adminId");
     var link = "";
@@ -463,7 +474,7 @@ routerAdd("GET", "/api/customer-care", function(e) {
 
 // ─── Settings: Get ───
 routerAdd("GET", "/api/admin/settings", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var setting = null;
     try { setting = $app.findFirstRecordByData("store_settings", "storeName", "Shopee"); } catch(ex) { /* noop */ }
     if (!setting) return e.json(200, {});
@@ -502,7 +513,7 @@ routerAdd("POST", "/api/admin/settings", function(e) {
 
 // ─── Reports ───
 routerAdd("GET", "/api/admin/reports", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var isAdmin = e.auth.getString("role") === "MAIN_ADMIN";
     try {
         // Use findRecordsByFilter with scope limits instead of findAllRecords to avoid memory blowup
@@ -545,7 +556,7 @@ routerAdd("GET", "/api/admin/reports", function(e) {
 
 // ─── Export ───
 routerAdd("GET", "/api/admin/export", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var qi = e.requestInfo().query || {};
     var type = String(qi.type || "");
     var isAdmin = e.auth.getString("role") === "MAIN_ADMIN";
@@ -584,7 +595,7 @@ routerAdd("GET", "/api/admin/export", function(e) {
 
 // ─── Admin: List withdrawals (bypasses broken collection listRule) ───
 routerAdd("GET", "/api/admin/withdrawals", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var isAdmin = e.auth.getString("role") === "MAIN_ADMIN";
     var withdrawals;
     if (isAdmin) {
@@ -606,7 +617,7 @@ routerAdd("GET", "/api/admin/withdrawals", function(e) {
 
 // ─── Admin: Approve withdrawal (custom route, bypasses collection updateRule) ───
 routerAdd("POST", "/api/admin/withdrawals/approve", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var withdrawalId = String(body.withdrawalId || "");
     if (!withdrawalId) throw new BadRequestError("Withdrawal ID required");
@@ -624,7 +635,7 @@ routerAdd("POST", "/api/admin/withdrawals/approve", function(e) {
 
 // ─── Admin: Reject withdrawal (custom route, bypasses collection updateRule) ───
 routerAdd("POST", "/api/admin/withdrawals/reject", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var withdrawalId = String(body.withdrawalId || "");
     var reason = String(body.reason || "").trim();
@@ -666,7 +677,7 @@ routerAdd("POST", "/api/admin/withdrawals/reject", function(e) {
 
 // ─── Admin: Create invitation (bypasses broken collection createRule) ───
 routerAdd("POST", "/api/admin/invitations", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var code = String(body.code || "").trim();
     if (!code) code = "INV" + $security.randomStringWithAlphabet(8, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789");
@@ -681,7 +692,7 @@ routerAdd("POST", "/api/admin/invitations", function(e) {
 
 // ─── Admin: Delete invitation (bypasses broken collection deleteRule) ───
 routerAdd("POST", "/api/admin/invitations/delete", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var inviteId = String(body.inviteId || "");
     if (!inviteId) throw new BadRequestError("Invitation ID required");
@@ -692,7 +703,7 @@ routerAdd("POST", "/api/admin/invitations/delete", function(e) {
 
 // ─── Admin: List invitations (bypasses broken collection listRule) ───
 routerAdd("GET", "/api/admin/invitations", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var invs = $app.findRecordsByFilter("invitations", "", "-created", 10000);
     var items = invs.map(function(i) {
         return { id: i.id, code: i.getString("code"), used: i.getBool("used"),
@@ -810,7 +821,7 @@ routerAdd("POST", "/api/customer/change-pay-password", function(e) {
 
 // ─── Admin: Change user's login password ───
 routerAdd("POST", "/api/admin/change-user-password", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var userId = String(body.userId || "");
     var newPassword = String(body.newPassword || "");
@@ -828,7 +839,7 @@ routerAdd("POST", "/api/admin/change-user-password", function(e) {
 
 // ─── Admin: Change user's payment password ───
 routerAdd("POST", "/api/admin/change-user-pay-password", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var userId = String(body.userId || "");
     var newPayPassword = String(body.newPayPassword || "");
@@ -848,7 +859,7 @@ routerAdd("POST", "/api/admin/change-user-pay-password", function(e) {
 
 // ─── Admin: List all users ───
 routerAdd("GET", "/api/admin/users", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var items = $app.findRecordsByFilter("users", "", "-created");
     var safe = items.map(function(r) {
         return {
@@ -872,7 +883,7 @@ routerAdd("GET", "/api/admin/users", function(e) {
 
 // ─── Admin: List all products ───
 routerAdd("GET", "/api/admin/products", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var items = $app.findRecordsByFilter("products", "", "-created");
     var safe = items.map(function(r) {
         return {
@@ -894,7 +905,7 @@ routerAdd("GET", "/api/admin/products", function(e) {
 
 // ─── Admin: Create product ───
 routerAdd("POST", "/api/admin/products", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var rec = new Record($app.findCollectionByNameOrId("products"));
     rec.set("title", String(body.title || ""));
@@ -918,7 +929,7 @@ routerAdd("POST", "/api/admin/products", function(e) {
 
 // ─── Admin: Update product ───
 routerAdd("POST", "/api/admin/products/update", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var id = String(body.id || "");
     if (!id) throw new BadRequestError("Product ID required");
@@ -938,7 +949,7 @@ routerAdd("POST", "/api/admin/products/update", function(e) {
 
 // ─── Admin: Delete product ───
 routerAdd("POST", "/api/admin/products/delete", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var id = String(e.requestInfo().body.id || "");
     if (!id) throw new BadRequestError("Product ID required");
     $app.runInTransaction(function(txApp) {
@@ -952,7 +963,7 @@ routerAdd("POST", "/api/admin/products/delete", function(e) {
 
 // ─── Admin: List all categories ───
 routerAdd("GET", "/api/admin/categories", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var items = $app.findRecordsByFilter("categories", "", "name");
     var safe = items.map(function(r) { return { id: r.id, name: r.getString("name") }; });
     return e.json(200, { items: safe, totalItems: safe.length });
@@ -960,7 +971,7 @@ routerAdd("GET", "/api/admin/categories", function(e) {
 
 // ─── Admin: Create category ───
 routerAdd("POST", "/api/admin/categories", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var name = String(body.name || "").trim();
     if (!name) throw new BadRequestError("Category name required");
@@ -972,7 +983,7 @@ routerAdd("POST", "/api/admin/categories", function(e) {
 
 // ─── Admin: Delete category ───
 routerAdd("POST", "/api/admin/categories/delete", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var id = String(e.requestInfo().body.id || "");
     if (!id) throw new BadRequestError("Category ID required");
     $app.runInTransaction(function(txApp) {
@@ -985,7 +996,7 @@ routerAdd("POST", "/api/admin/categories/delete", function(e) {
 
 // ─── Admin: List all orders ───
 routerAdd("GET", "/api/admin/orders", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var items = $app.findRecordsByFilter("orders", "", "-created");
     var safe = items.map(function(r) {
         return {
@@ -1002,7 +1013,7 @@ routerAdd("GET", "/api/admin/orders", function(e) {
 
 // ─── Admin: Update order status ───
 routerAdd("POST", "/api/admin/orders/update", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var id = String(body.id || "");
     if (!id) throw new BadRequestError("Order ID required");
@@ -1014,7 +1025,7 @@ routerAdd("POST", "/api/admin/orders/update", function(e) {
 
 // ─── Admin: Update user (e.g. telegram link) ───
 routerAdd("POST", "/api/admin/users/update", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     var body = e.requestInfo().body;
     var id = String(body.id || "");
     if (!id) throw new BadRequestError("User ID required");
@@ -1027,7 +1038,7 @@ routerAdd("POST", "/api/admin/users/update", function(e) {
 
 // ─── Admin: List login requests ───
 routerAdd("GET", "/api/admin/login-requests", function(e) {
-    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    requireAdmin(e);
     if (e.auth.getString("role") !== "MAIN_ADMIN") throw new ForbiddenError("MAIN_ADMIN access required");
     var items = $app.findRecordsByFilter("admin_login_requests", "", "-created");
     var safe = items.map(function(r) {
