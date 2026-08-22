@@ -31,9 +31,14 @@ export const AuthProvider = ({ children }) => {
                 return result;
             },
             signup: async (email, password, extraFields = {}) => {
-                await pb.collection('users').create({ email, password, passwordConfirm: password, ...extraFields });
-
-                return pb.collection('users').authWithPassword(email, password);
+                const result = await pb.send('/api/register', {
+                    method: 'POST',
+                    body: { email, password, passwordConfirm: password, ...extraFields },
+                });
+                if (result?.token) {
+                    pb.authStore.save(result.token, result.record);
+                }
+                return result;
             },
             logout: () => pb.authStore.clear(),
             refreshUser: async () => {

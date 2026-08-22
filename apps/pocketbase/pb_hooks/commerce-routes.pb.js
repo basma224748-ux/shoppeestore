@@ -532,6 +532,55 @@ routerAdd("GET", "/api/admin/export", function(e) {
     return e.json(200, { csv: lines.join("\n"), filename: filename, count: rows.length });
 });
 
+
+// ─── Public: Register new user (bypasses collection createRule) ───
+routerAdd("POST", "/api/register", function(e) {
+    var body = e.requestInfo().body;
+    var email = String(body.email || "").trim().toLowerCase();
+    var password = String(body.password || "");
+    var passwordConfirm = String(body.passwordConfirm || body.password || "");
+    var username = String(body.username || "").trim();
+    var payPassword = String(body.payPassword || "");
+    var inviteCode = String(body.inviteCode || "").trim();
+    if (!email || !password || !username || !inviteCode) throw new BadRequestError("All fields required");
+    if (password.length < 8) throw new BadRequestError("Password must be at least 8 characters");
+    var setting = null;
+    try { setting = $app.findFirstRecordByData("store_settings", "storeName", "Shopee"); } catch(ex) { /* noop */ }
+    if (setting && !setting.getBool("registrationEnabled")) throw new BadRequestError("Registration is currently disabled");
+    if (setting && setting.getBool("maintenanceMode")) throw new BadRequestError("System is under maintenance.");
+    var existing = null;
+    try { existing = $app.findFirstRecordByFilter("users", "email = {:email}", { email: email }); } catch(ex) { /* noop */ }
+    if (existing) throw new BadRequestError("Este e-mail ja esta cadastrado.");
+    existing = null;
+    try { existing = $app.findFirstRecordByFilter("users", "username = {:username}", { username: username }); } catch(ex) { /* noop */ }
+    if (existing) throw new BadRequestError("Este nome de usuario ja esta em uso.");
+    var invitation = null;
+    try { invitation = $app.findFirstRecordByData("invitations", "code", inviteCode); } catch(ex) { /* noop */ }
+    if (!invitation || invitation.getBool("used")) throw new BadRequestError("Invalid invitation code");
+    var invExpires = invitation.getString("expiresAt");
+    if (invExpires && Date.parse(invExpires) <= Date.now()) throw new BadRequestError("Invitation code has expired");
+    var defaultPoints = setting ? Number(setting.getFloat("defaultPoints")) || 10 : 10;
+    var user = new Record($app.findCollectionByNameOrId("users"));
+    user.set("email", email);
+    user.set("password", password);
+    user.set("passwordConfirm", passwordConfirm);
+    user.set("username", username);
+    user.set("verified", true);
+    user.set("isAdmin", false);
+    user.set("role", "CUSTOMER");
+    user.set("active", true);
+    user.set("balance", 0);
+    user.set("points", defaultPoints);
+    user.set("vault", 0);
+    user.set("inviteCode", inviteCode);
+    if (payPassword) user.set("payPassword", $security.sha256(payPassword));
+    if (invitation.getString("adminId")) user.set("adminId", invitation.getString("adminId"));
+    $app.saveNoValidate(user);
+    invitation.set("used", true);
+    $app.saveNoValidate(invitation);
+    $apis.recordAuthResponse(e, user, "password");
+});
+
 // ─── Public: Validate invite code (safe — returns only valid/not-valid, no code list) ───
 routerAdd("POST", "/api/validate-invite", function(e) {
     var body = e.requestInfo().body;
