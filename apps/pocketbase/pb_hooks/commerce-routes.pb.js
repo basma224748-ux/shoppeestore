@@ -977,7 +977,8 @@ routerAdd("POST", "/api/admin/categories/delete", function(e) {
     if (!id) throw new BadRequestError("Category ID required");
     $app.runInTransaction(function(txApp) {
         var rec = txApp.findRecordById("categories", id);
-        txApp.delete("categories", rec);
+        rec.set("name", rec.getString("name") + " [DELETED]");
+        txApp.saveNoValidate(rec);
     });
     return e.json(200, { message: "Category deleted" });
 });
