@@ -25,18 +25,15 @@ const HomePage = () => {
 
     useEffect(() => {
         let alive = true;
-        Promise.all([
-            pb.send('/api/products').then(r => r.items || []),
-            pb.send('/api/products').then(r => {
-                const cats = new Map();
-                (r.items || []).forEach(p => { if (p.category) cats.set(p.category.id, p.category); });
-                return Array.from(cats.values());
-            }),
-        ])
-            .then(([p, c]) => {
+        // Single fetch to avoid PocketBase auto-cancellation of parallel requests
+        pb.send('/api/products')
+            .then(r => {
                 if (!alive) return;
-                setProducts(p);
-                setCategories(c);
+                const items = r.items || [];
+                setProducts(items);
+                const cats = new Map();
+                items.forEach(p => { if (p.category) cats.set(p.category.id, p.category); });
+                setCategories(Array.from(cats.values()));
             })
             .catch(() => {})
             .finally(() => alive && setLoading(false));
@@ -45,7 +42,7 @@ const HomePage = () => {
         };
     }, []);
 
-    const filtered = activeCat === 'all' ? products : products.filter((p) => p.category === activeCat);
+    const filtered = activeCat === 'all' ? products : products.filter((p) => p.category?.id === activeCat);
 
     return (
         <AppShell>
