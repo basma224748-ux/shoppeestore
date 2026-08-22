@@ -13,15 +13,15 @@ const CustomerCarePage = () => {
 	useEffect(() => {
 		pb.send(`/api/customer-care?customerId=${user.id}`)
 			.then(setCare)
-			.catch(() => setCare({ available: false, message: 'Customer Care is currently unavailable.' }))
+			.catch(() => setCare({ available: false, message: 'Suporte indisponível no momento.' }))
 			.finally(() => setLoading(false));
 	}, [user.id]);
 
 	return (
-		<AppShell title="Customer Care">
+		<AppShell title="Suporte ao Cliente">
 			<Helmet>
-				<title>Customer Care — Shopee Marketplace</title>
-				<meta name="description" content="Contact customer support for assistance." />
+				<title>Suporte ao Cliente — Shopee</title>
+				<meta name="description" content="Entre em contato com o suporte para obter ajuda." />
 			</Helmet>
 			<div className="p-3">
 				{loading ? (
@@ -33,13 +33,13 @@ const CustomerCarePage = () => {
 								<MessageSquare className="h-6 w-6" />
 							</div>
 							<div>
-								<p className="text-sm font-bold">Customer Support</p>
-								<p className="text-xs text-muted-foreground">Admin: {care.adminName || 'Support Team'}</p>
+								<p className="text-sm font-bold">Suporte ao Cliente</p>
+								<p className="text-xs text-muted-foreground">Admin: {care.adminName || 'Equipe de Suporte'}</p>
 							</div>
 						</div>
 						<a href={care.link} target="_blank" rel="noopener noreferrer"
 							className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl brand-gradient text-sm font-bold text-white active:scale-[0.98]">
-							<MessageSquare className="h-4 w-4" /> Contact on Telegram
+							<MessageSquare className="h-4 w-4" /> Contatar no Telegram
 						</a>
 					</div>
 				) : (
@@ -48,7 +48,7 @@ const CustomerCarePage = () => {
 							<MessageSquare className="h-5 w-5" />
 						</div>
 						<p className="mt-3 text-sm text-muted-foreground">
-							{care?.message || 'Customer Care is currently unavailable.'}
+							{care?.message || 'Suporte indisponível no momento.'}
 						</p>
 					</div>
 				)}

@@ -195,8 +195,6 @@ routerAdd("POST", "/api/admin/repurchase", function(e) {
     if (order.getString("owner") !== ownerId) throw new BadRequestError("Order mismatch");
     var rawVault = owner.get("vault");
     var pv = (typeof rawVault === "number" && isFinite(rawVault)) ? rawVault : 0;
-    var rawPts = owner.get("points");
-    var pvPts = (typeof rawPts === "number" && isFinite(rawPts)) ? rawPts : 0;
     var nv = pv + amount;
     var txId = $security.randomString(32);
     var repCol = $app.findCollectionByNameOrId("repurchases");
@@ -214,7 +212,6 @@ routerAdd("POST", "/api/admin/repurchase", function(e) {
 
     owner.set("vault", nv);
     owner.set("balance", nv);
-    owner.set("points", pvPts + 10);
     $app.saveNoValidate(owner);
 
     var txCol = $app.findCollectionByNameOrId("transactions");
@@ -571,4 +568,79 @@ routerAdd("POST", "/api/validate-invite", function(e) {
         if (expiresAt && Date.parse(expiresAt) <= Date.now()) valid = false;
     }
     return e.json(200, { valid: valid });
+});
+
+// ─── Customer: Change login password ───
+routerAdd("POST", "/api/customer/change-password", function(e) {
+    if (!e.auth) throw new UnauthorizedError("Authentication required");
+    var body = e.requestInfo().body;
+    var currentPassword = String(body.currentPassword || "");
+    var newPassword = String(body.newPassword || "");
+    if (!currentPassword || !newPassword) throw new BadRequestError("Both current and new password are required");
+    if (newPassword.length < 8) throw new BadRequestError("New password must be at least 8 characters");
+    var user = $app.findRecordById("users", e.auth.id);
+    // Verify current password using PocketBase's built-in auth
+    try {
+        $app.collection("users").authWithPassword(user.getString("email"), currentPassword);
+    } catch(ex) {
+        throw new BadRequestError("Current password is incorrect");
+    }
+    user.set("password", newPassword);
+    user.set("passwordConfirm", newPassword);
+    $app.save(user);
+    return e.json(200, { message: "Password changed successfully" });
+});
+
+// ─── Customer: Change payment password ───
+routerAdd("POST", "/api/customer/change-pay-password", function(e) {
+    if (!e.auth) throw new UnauthorizedError("Authentication required");
+    var body = e.requestInfo().body;
+    var currentPayPassword = String(body.currentPayPassword || "");
+    var newPayPassword = String(body.newPayPassword || "");
+    if (!currentPayPassword || !newPayPassword) throw new BadRequestError("Both current and new payment password are required");
+    var user = $app.findRecordById("users", e.auth.id);
+    var storedPwd = user.getString("payPassword") || "";
+    var inputHash = $security.sha256(currentPayPassword);
+    var pwdMatch = (inputHash === storedPwd);
+    if (!pwdMatch && !/^[a-f0-9]{64}$/i.test(storedPwd) && currentPayPassword === storedPwd) {
+        pwdMatch = true;
+    }
+    if (!pwdMatch) throw new BadRequestError("Current payment password is incorrect");
+    user.set("payPassword", $security.sha256(newPayPassword));
+    $app.saveNoValidate(user);
+    return e.json(200, { message: "Payment password changed successfully" });
+});
+
+// ─── Admin: Change user's login password ───
+routerAdd("POST", "/api/admin/change-user-password", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var body = e.requestInfo().body;
+    var userId = String(body.userId || "");
+    var newPassword = String(body.newPassword || "");
+    if (!userId || !newPassword) throw new BadRequestError("User ID and new password are required");
+    if (newPassword.length < 8) throw new BadRequestError("Password must be at least 8 characters");
+    var target = $app.findRecordById("users", userId);
+    if (e.auth.getString("role") !== "MAIN_ADMIN" && target.getString("adminId") !== e.auth.id) {
+        throw new ForbiddenError("Customer is outside your assignment");
+    }
+    target.set("password", newPassword);
+    target.set("passwordConfirm", newPassword);
+    $app.save(target);
+    return e.json(200, { message: "User password changed successfully" });
+});
+
+// ─── Admin: Change user's payment password ───
+routerAdd("POST", "/api/admin/change-user-pay-password", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var body = e.requestInfo().body;
+    var userId = String(body.userId || "");
+    var newPayPassword = String(body.newPayPassword || "");
+    if (!userId || !newPayPassword) throw new BadRequestError("User ID and new payment password are required");
+    var target = $app.findRecordById("users", userId);
+    if (e.auth.getString("role") !== "MAIN_ADMIN" && target.getString("adminId") !== e.auth.id) {
+        throw new ForbiddenError("Customer is outside your assignment");
+    }
+    target.set("payPassword", $security.sha256(newPayPassword));
+    $app.saveNoValidate(target);
+    return e.json(200, { message: "User payment password changed successfully" });
 });

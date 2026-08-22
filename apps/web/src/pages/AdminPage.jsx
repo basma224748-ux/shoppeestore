@@ -261,8 +261,13 @@ const AdminPage = () => {
                                         }}>Telegram</button>
                                     <button className="rounded border border-border px-2 py-1 text-xs"
                                         onClick={() => {
+                                            const pwd = window.prompt('Nova senha de acesso (mín. 8 caracteres)');
+                                            if (pwd && pwd.length >= 8) act(() => pb.send('/api/admin/change-user-password', { method: 'POST', body: { userId: u.id, newPassword: pwd } }), 'Senha de acesso salva');
+                                        }}>Senha acesso</button>
+                                    <button className="rounded border border-border px-2 py-1 text-xs"
+                                        onClick={() => {
                                             const pwd = window.prompt('Nova senha de pagamento');
-                                            if (pwd) act(() => pb.collection('users').update(u.id, { payPassword: pwd }), 'Senha de pagamento salva');
+                                            if (pwd) act(() => pb.send('/api/admin/change-user-pay-password', { method: 'POST', body: { userId: u.id, newPayPassword: pwd } }), 'Senha de pagamento salva');
                                         }}>Senha pgto</button>
                                 </div>
                             </div>

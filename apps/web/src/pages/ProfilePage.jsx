@@ -1,16 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet';
 import { Link, useNavigate } from 'react-router-dom';
-import { LogOut, RefreshCw, Send, ShieldCheck, Wallet, ShoppingCart, Archive, MessageSquare, ChevronRight, Clock } from 'lucide-react';
+import { LogOut, RefreshCw, Send, ShieldCheck, Wallet, ShoppingCart, Archive, MessageSquare, ChevronRight, Clock, Key } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import AppShell, { money } from '@/components/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
+import { toast } from '@/hooks/use-toast';
 
 
 const ProfilePage = () => {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const [refreshing, setRefreshing] = useState(false);
+    const [showPasswordModal, setShowPasswordModal] = useState(false);
+    const [pwdForm, setPwdForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    const [showPayPwdModal, setShowPayPwdModal] = useState(false);
+    const [payPwdForm, setPayPwdForm] = useState({ currentPayPassword: '', newPayPassword: '', confirmPayPassword: '' });
+    const [pwdBusy, setPwdBusy] = useState(false);
 
     const load = async () => {
         setRefreshing(true);
@@ -25,11 +31,49 @@ const ProfilePage = () => {
 
     useEffect(() => { load(); }, []);
 
+    const changePassword = async (e) => {
+        e.preventDefault();
+        if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+            toast({ title: 'As senhas não coincidem', variant: 'destructive' });
+            return;
+        }
+        setPwdBusy(true);
+        try {
+            await pb.send('/api/customer/change-password', {
+                method: 'POST', body: { currentPassword: pwdForm.currentPassword, newPassword: pwdForm.newPassword },
+            });
+            toast({ title: 'Senha alterada com sucesso' });
+            setShowPasswordModal(false);
+            setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+        } catch (err) {
+            toast({ title: err?.response?.message || 'Falha ao alterar senha', variant: 'destructive' });
+        } finally { setPwdBusy(false); }
+    };
+
+    const changePayPassword = async (e) => {
+        e.preventDefault();
+        if (payPwdForm.newPayPassword !== payPwdForm.confirmPayPassword) {
+            toast({ title: 'As senhas não coincidem', variant: 'destructive' });
+            return;
+        }
+        setPwdBusy(true);
+        try {
+            await pb.send('/api/customer/change-pay-password', {
+                method: 'POST', body: { currentPayPassword: payPwdForm.currentPayPassword, newPayPassword: payPwdForm.newPayPassword },
+            });
+            toast({ title: 'Senha de pagamento alterada com sucesso' });
+            setShowPayPwdModal(false);
+            setPayPwdForm({ currentPayPassword: '', newPayPassword: '', confirmPayPassword: '' });
+        } catch (err) {
+            toast({ title: err?.response?.message || 'Falha ao alterar senha de pagamento', variant: 'destructive' });
+        } finally { setPwdBusy(false); }
+    };
+
     return (
-        <AppShell title="Account">
+        <AppShell title="Conta">
             <Helmet>
-                <title>My Account — Shopee Marketplace</title>
-                <meta name="description" content="View your balance, wallet, vault, points, purchases and manage your account." />
+                <title>Minha Conta — Shopee</title>
+                <meta name="description" content="Veja seu saldo, carteira, pontos e gerencie sua conta." />
             </Helmet>
             <div className="space-y-3 p-3">
                 {/* Balance Card */}
@@ -38,24 +82,24 @@ const ProfilePage = () => {
                         <div>
                             <p className="text-sm opacity-90">{user?.username || user?.email}</p>
                             <p className="mt-1 text-3xl font-extrabold">{money(user?.balance)}</p>
-                            <p className="text-xs opacity-80">Account Balance</p>
+                            <p className="text-xs opacity-80">Saldo da conta</p>
                         </div>
-                        <button type="button" title="Refresh account" onClick={load} disabled={refreshing}
+                        <button type="button" title="Atualizar conta" onClick={load} disabled={refreshing}
                             className="rounded-full bg-white/20 p-2.5 disabled:opacity-60">
                             <RefreshCw className={`h-5 w-5 ${refreshing ? 'animate-spin' : ''}`} />
                         </button>
                     </div>
                     <div className="mt-3 grid grid-cols-3 gap-2">
                         <div className="rounded-lg bg-white/20 p-2 text-center">
-                            <p className="text-[10px] opacity-80">Vault</p>
+                            <p className="text-[10px] opacity-80">Carteira</p>
                             <p className="text-sm font-bold">{money(user?.vault)}</p>
                         </div>
                         <div className="rounded-lg bg-white/20 p-2 text-center">
-                            <p className="text-[10px] opacity-80">Points</p>
+                            <p className="text-[10px] opacity-80">Pontos</p>
                             <p className="text-sm font-bold">{user?.points || 0}</p>
                         </div>
                         <div className="rounded-lg bg-white/20 p-2 text-center">
-                            <p className="text-[10px] opacity-80">Balance</p>
+                            <p className="text-[10px] opacity-80">Saldo</p>
                             <p className="text-sm font-bold">{money(user?.balance)}</p>
                         </div>
                     </div>
@@ -64,12 +108,12 @@ const ProfilePage = () => {
                 {/* Navigation Links */}
                 <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-white text-sm">
                     {[
-                        ['/dashboard', Wallet, 'Dashboard'],
-                        ['/purchases', ShoppingCart, 'My Purchases'],
-                        ['/repurchases', Archive, 'My Repurchases'],
-                        ['/withdrawals', Send, 'Withdrawals'],
-                        ['/transaction-history', Clock, 'Transaction History'],
-                        ['/customer-care', MessageSquare, 'Customer Care'],
+                        ['/dashboard', Wallet, 'Painel'],
+                        ['/purchases', ShoppingCart, 'Minhas Compras'],
+                        ['/repurchases', Archive, 'Recompras'],
+                        ['/withdrawals', Send, 'Saques'],
+                        ['/transaction-history', Clock, 'Histórico de Transações'],
+                        ['/customer-care', MessageSquare, 'Suporte ao Cliente'],
                     ].map(([to, Icon, label]) => (
                         <Link key={to} to={to} className="flex items-center justify-between p-3.5">
                             <div className="flex items-center gap-3">
@@ -83,13 +127,73 @@ const ProfilePage = () => {
 
                 {/* Invite Code */}
                 <div className="rounded-2xl border border-border bg-white p-3.5 text-sm">
-                    Invite a friend: <span className="font-bold text-primary">{user?.inviteCode || 'SHOPE2026'}</span>
+                    Convide um amigo: <span className="font-bold text-primary">{user?.inviteCode || 'SHOPE2026'}</span>
                 </div>
+
+                {/* Password Change */}
+                <div className="rounded-2xl border border-border bg-white p-3.5 text-sm space-y-2">
+                    <button onClick={() => setShowPasswordModal(true)} className="flex w-full items-center gap-3">
+                        <Key className="h-4 w-4 text-primary" />
+                        <span>Alterar senha de acesso</span>
+                    </button>
+                    <button onClick={() => setShowPayPwdModal(true)} className="flex w-full items-center gap-3">
+                        <Key className="h-4 w-4 text-primary" />
+                        <span>Alterar senha de pagamento</span>
+                    </button>
+                </div>
+
+                {/* Password Change Modal */}
+                {showPasswordModal && (
+                    <div className="fixed inset-0 z-[60] grid place-items-center bg-foreground/25 p-4">
+                        <form onSubmit={changePassword} className="w-full max-w-md rounded-2xl border border-border bg-white p-5 shadow-xl">
+                            <h3 className="text-lg font-extrabold">Alterar senha de acesso</h3>
+                            <div className="mt-4 space-y-3">
+                                <input required type="password" placeholder="Senha atual" value={pwdForm.currentPassword}
+                                    onChange={(e) => setPwdForm({ ...pwdForm, currentPassword: e.target.value })}
+                                    className="w-full rounded-xl border border-input px-3 py-2.5 text-sm" />
+                                <input required type="password" placeholder="Nova senha (mín. 8 caracteres)" minLength={8} value={pwdForm.newPassword}
+                                    onChange={(e) => setPwdForm({ ...pwdForm, newPassword: e.target.value })}
+                                    className="w-full rounded-xl border border-input px-3 py-2.5 text-sm" />
+                                <input required type="password" placeholder="Confirmar nova senha" value={pwdForm.confirmPassword}
+                                    onChange={(e) => setPwdForm({ ...pwdForm, confirmPassword: e.target.value })}
+                                    className="w-full rounded-xl border border-input px-3 py-2.5 text-sm" />
+                            </div>
+                            <div className="mt-5 flex justify-end gap-2">
+                                <button type="button" onClick={() => setShowPasswordModal(false)} className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold">Cancelar</button>
+                                <button type="submit" disabled={pwdBusy} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">{pwdBusy ? 'Salvando...' : 'Salvar'}</button>
+                            </div>
+                        </form>
+                    </div>
+                )}
+
+                {/* Payment Password Change Modal */}
+                {showPayPwdModal && (
+                    <div className="fixed inset-0 z-[60] grid place-items-center bg-foreground/25 p-4">
+                        <form onSubmit={changePayPassword} className="w-full max-w-md rounded-2xl border border-border bg-white p-5 shadow-xl">
+                            <h3 className="text-lg font-extrabold">Alterar senha de pagamento</h3>
+                            <div className="mt-4 space-y-3">
+                                <input required type="password" placeholder="Senha de pagamento atual" value={payPwdForm.currentPayPassword}
+                                    onChange={(e) => setPayPwdForm({ ...payPwdForm, currentPayPassword: e.target.value })}
+                                    className="w-full rounded-xl border border-input px-3 py-2.5 text-sm" />
+                                <input required type="password" placeholder="Nova senha de pagamento" value={payPwdForm.newPayPassword}
+                                    onChange={(e) => setPayPwdForm({ ...payPwdForm, newPayPassword: e.target.value })}
+                                    className="w-full rounded-xl border border-input px-3 py-2.5 text-sm" />
+                                <input required type="password" placeholder="Confirmar nova senha" value={payPwdForm.confirmPayPassword}
+                                    onChange={(e) => setPayPwdForm({ ...payPwdForm, confirmPayPassword: e.target.value })}
+                                    className="w-full rounded-xl border border-input px-3 py-2.5 text-sm" />
+                            </div>
+                            <div className="mt-5 flex justify-end gap-2">
+                                <button type="button" onClick={() => setShowPayPwdModal(false)} className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold">Cancelar</button>
+                                <button type="submit" disabled={pwdBusy} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">{pwdBusy ? 'Salvando...' : 'Salvar'}</button>
+                            </div>
+                        </form>
+                    </div>
+                )}
 
                 {/* Admin Link */}
                 {user?.isAdmin && (
                     <Link to="/admin" className="flex items-center gap-3 rounded-2xl border border-border bg-white p-3.5 text-sm">
-                        <ShieldCheck className="h-4 w-4 text-primary" /> Admin Panel
+                        <ShieldCheck className="h-4 w-4 text-primary" /> Painel Admin
                         <ChevronRight className="ml-auto h-4 w-4 text-muted-foreground" />
                     </Link>
                 )}
@@ -97,7 +201,7 @@ const ProfilePage = () => {
                 {/* Logout */}
                 <button onClick={() => { logout(); navigate('/login'); }}
                     className="flex w-full items-center gap-3 rounded-2xl border border-border bg-white p-3.5 text-sm font-semibold text-destructive">
-                    <LogOut className="h-4 w-4" /> Sign Out
+                    <LogOut className="h-4 w-4" /> Sair
                 </button>
             </div>
         </AppShell>

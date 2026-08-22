@@ -20,15 +20,14 @@ const RepurchasesPage = () => {
 	}, [user.id]);
 
 	return (
-		<AppShell title="My Repurchases">
+		<AppShell title="Recompras">
 			<Helmet>
-				<title>My Repurchases — Shopee Marketplace</title>
-				<meta name="description" content="View all your repurchase history and vault updates." />
+				<title>Recompras — Shopee</title>
+				<meta name="description" content="Veja todo o histórico de recompras e atualizações da carteira." />
 			</Helmet>
 			{loading ? (
 				<div className="m-4 h-24 animate-pulse rounded-2xl bg-muted" />
-			) : repurchases.length === 0 ? (
-				<p className="py-24 text-center text-sm text-muted-foreground">No repurchases yet.</p>
+			) : repurchases.length === 0 ? (					<p className="py-24 text-center text-sm text-muted-foreground">Nenhuma recompra ainda.</p>
 			) : (
 				<div className="space-y-3 p-3">
 					{repurchases.map((r) => (
@@ -36,9 +35,8 @@ const RepurchasesPage = () => {
 							<div className="flex items-center justify-between">
 								<p className="text-sm font-bold text-primary">{money(r.amount)}</p>
 								<span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${statusTone(r.status)}`}>{r.status}</span>
-							</div>
-							<p className="mt-1 text-xs text-muted-foreground">Vault: {money(r.previousVault)} → {money(r.newVault)}</p>
-							<p className="mt-1 text-xs text-muted-foreground">Reason: {r.reason}</p>
+							</div>								<p className="mt-1 text-xs text-muted-foreground">Carteira: {money(r.previousVault)} → {money(r.newVault)}</p>
+								<p className="mt-1 text-xs text-muted-foreground">Motivo: {r.reason}</p>
 							<p className="mt-1 text-[11px] text-muted-foreground">Admin: {r.expand?.admin?.username || '—'} · {new Date(r.created).toLocaleString('pt-BR')}</p>
 						</div>
 					))}

@@ -39,18 +39,17 @@ const TransactionHistoryPage = () => {
 	};
 
 	return (
-		<AppShell title="Transaction History">
+		<AppShell title="Histórico de Transações">
 			<Helmet>
-				<title>Transaction History — Shopee Marketplace</title>
-				<meta name="description" content="View all your transactions including purchases, balance changes, and withdrawals." />
+				<title>Histórico de Transações — Shopee</title>
+				<meta name="description" content="Veja todas as suas transações, incluindo compras, alterações de saldo e saques." />
 			</Helmet>
 			<div className="space-y-3 p-3">
 				<input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
 					className="w-full rounded-xl border border-input px-4 py-2.5 text-sm"
-					placeholder="Search transactions..." />
-				<div className="flex gap-2 overflow-x-auto">
-					<button onClick={() => { setFilterType('all'); setPage(1); }}
-						className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold ${filterType === 'all' ? 'brand-gradient text-white' : 'bg-secondary'}`}>All</button>
+					placeholder="Buscar transações..." />
+				<div className="flex gap-2 overflow-x-auto">							<button onClick={() => { setFilterType('all'); setPage(1); }}
+								className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold ${filterType === 'all' ? 'brand-gradient text-white' : 'bg-secondary'}`}>Todos</button>
 					{types.map((t) => (
 						<button key={t} onClick={() => { setFilterType(t); setPage(1); }}
 							className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold capitalize ${filterType === t ? 'brand-gradient text-white' : 'bg-secondary'}`}>{t}</button>
@@ -58,8 +57,7 @@ const TransactionHistoryPage = () => {
 				</div>
 				{loading ? (
 					<div className="h-24 animate-pulse rounded-2xl bg-muted" />
-				) : paged.length === 0 ? (
-					<p className="py-16 text-center text-sm text-muted-foreground">No transactions found.</p>
+				) : paged.length === 0 ? (									<p className="py-16 text-center text-sm text-muted-foreground">Nenhuma transação encontrada.</p>
 				) : (
 					<div className="space-y-2">
 						{paged.map((t) => (
@@ -82,12 +80,11 @@ const TransactionHistoryPage = () => {
 					</div>
 				)}
 				{totalPages > 1 && (
-					<div className="flex items-center justify-center gap-3">
-						<button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}
-							className="rounded-xl border border-border px-3 py-2 text-xs font-bold disabled:opacity-40">Prev</button>
-						<span className="text-xs text-muted-foreground">Page {page} of {totalPages}</span>
-						<button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}
-							className="rounded-xl border border-border px-3 py-2 text-xs font-bold disabled:opacity-40">Next</button>
+					<div className="flex items-center justify-center gap-3">									<button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}
+										className="rounded-xl border border-border px-3 py-2 text-xs font-bold disabled:opacity-40">Anterior</button>
+									<span className="text-xs text-muted-foreground">Página {page} de {totalPages}</span>
+									<button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}
+										className="rounded-xl border border-border px-3 py-2 text-xs font-bold disabled:opacity-40">Próximo</button>
 					</div>
 				)}
 			</div>

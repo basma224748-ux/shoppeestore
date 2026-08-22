@@ -81,7 +81,13 @@ const CheckoutPage = () => {
                     {busy ? 'Processando...' : 'Pagar'}
                 </button>
                 {failMsg && (
-                    <p className="text-center text-sm font-bold text-red-500 py-2">{failMsg}</p>
+                    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40">
+                        <div className="rounded-2xl bg-white p-8 shadow-xl text-center">
+                            <p className="text-2xl font-extrabold text-red-500">Fail</p>
+                            <p className="mt-2 text-sm text-muted-foreground">{failMsg}</p>
+                            <button onClick={() => setFailMsg('')} className="mt-4 rounded-xl border border-border px-6 py-2 text-sm font-bold">Fechar</button>
+                        </div>
+                    </div>
                 )}
             </div>
         </AppShell>

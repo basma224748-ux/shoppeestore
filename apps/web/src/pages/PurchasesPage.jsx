@@ -4,7 +4,7 @@ import pb from '@/lib/pocketbaseClient';
 import AppShell, { money } from '@/components/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
 
-const statusLabels = { pending: 'Pending', complete: 'Completed', pickup: 'In Separation', repurchased: 'Repurchased' };
+const statusLabels = { pending: 'Pendente', complete: 'Concluído', pickup: 'Em separação', repurchased: 'Recomprado' };
 const statusTone = (s) => s === 'complete' ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700';
 
 const PurchasesPage = () => {
@@ -21,15 +21,14 @@ const PurchasesPage = () => {
 	}, [user.id]);
 
 	return (
-		<AppShell title="My Purchases">
+		<AppShell title="Minhas Compras">
 			<Helmet>
-				<title>My Purchases — Shopee Marketplace</title>
-				<meta name="description" content="View all your purchases and their status." />
+				<title>Minhas Compras — Shopee</title>
+				<meta name="description" content="Veja todas as suas compras e seu status." />
 			</Helmet>
 			{loading ? (
 				<div className="m-4 h-24 animate-pulse rounded-2xl bg-muted" />
-			) : orders.length === 0 ? (
-				<p className="py-24 text-center text-sm text-muted-foreground">No purchases yet.</p>
+			) : orders.length === 0 ? (					<p className="py-24 text-center text-sm text-muted-foreground">Nenhuma compra ainda.</p>
 			) : (
 				<div className="space-y-3 p-3">
 					{orders.map((o) => (
