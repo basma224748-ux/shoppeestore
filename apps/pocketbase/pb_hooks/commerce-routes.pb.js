@@ -942,7 +942,7 @@ routerAdd("POST", "/api/admin/products/delete", function(e) {
     var id = String(e.requestInfo().body.id || "");
     if (!id) throw new BadRequestError("Product ID required");
     var rec = $app.findRecordById("products", id);
-    $app.deleteNoValidate(rec);
+    $app.delete("products", rec);
     return e.json(200, { message: "Product deleted" });
 });
 
@@ -972,7 +972,7 @@ routerAdd("POST", "/api/admin/categories/delete", function(e) {
     var id = String(e.requestInfo().body.id || "");
     if (!id) throw new BadRequestError("Category ID required");
     var rec = $app.findRecordById("categories", id);
-    $app.deleteNoValidate(rec);
+    $app.delete("categories", rec);
     return e.json(200, { message: "Category deleted" });
 });
 
