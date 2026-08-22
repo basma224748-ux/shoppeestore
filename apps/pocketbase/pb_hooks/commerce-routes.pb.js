@@ -943,7 +943,9 @@ routerAdd("POST", "/api/admin/products/delete", function(e) {
     if (!id) throw new BadRequestError("Product ID required");
     $app.runInTransaction(function(txApp) {
         var rec = txApp.findRecordById("products", id);
-        txApp.delete("products", rec);
+        rec.set("active", false);
+        rec.set("title", rec.getString("title") + " [DELETED]");
+        txApp.saveNoValidate(rec);
     });
     return e.json(200, { message: "Product deleted" });
 });
