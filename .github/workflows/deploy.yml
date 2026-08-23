@@ -24,6 +24,9 @@ jobs:
       - name: Build
         run: npm run build --workspace=apps/web
 
+      - name: Install lftp
+        run: sudo apt-get update && sudo apt-get install -y lftp
+
       - name: Deploy via lftp
         run: |
           HOST="${{ secrets.FTP_HOST }}"
@@ -34,9 +37,9 @@ jobs:
           echo "Connecting to $HOST..."
           lftp -u "${{ secrets.FTP_USERNAME }},${{ secrets.FTP_PASSWORD }}" "$HOST" -e "
             set ssl:verify-certificate no;
-            set ftp:ssl-protect-data yes;
             set net:timeout 30;
             set net:max-retries 3;
+            set ftp:passive-mode yes;
             mirror --reverse --verbose --delete --parallel=5 ./dist/apps/web/ /;
             quit
           "
