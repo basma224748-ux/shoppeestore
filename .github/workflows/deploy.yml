@@ -34,7 +34,7 @@ jobs:
           HOST="${HOST%%/*}"
           echo "host=$HOST" >> $GITHUB_OUTPUT
 
-      - name: Deploy to Hostinger via FTP
+      - name: Deploy to Hostinger via SFTP
         uses: SamKirkland/FTP-Deploy-Action@v4.0.0
         with:
           server: ${{ steps.ftp.outputs.host }}
@@ -42,8 +42,8 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           local-dir: ./dist/apps/web/
           server-dir: /
-          protocol: ftp
-          port: 21
+          protocol: sftp
+          port: 22
           exclude: |
             .git*
             .DS_Store
