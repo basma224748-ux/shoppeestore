@@ -24,14 +24,26 @@ jobs:
       - name: Build
         run: npm run build --workspace=apps/web
 
+      - name: Clean hostname
+        id: ftp
+        run: |
+          HOST="${{ secrets.FTP_HOST }}"
+          HOST="${HOST#ftp://}"
+          HOST="${HOST#sftp://}"
+          HOST="${HOST#ftps://}"
+          HOST="${HOST%%/*}"
+          echo "host=$HOST" >> $GITHUB_OUTPUT
+
       - name: Deploy to Hostinger via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.0.0
         with:
-          server: ${{ secrets.FTP_HOST }}
+          server: ${{ steps.ftp.outputs.host }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           local-dir: ./dist/apps/web/
           server-dir: /
+          protocol: ftp
+          port: 21
           exclude: |
             .git*
             .DS_Store
