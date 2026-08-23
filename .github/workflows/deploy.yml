@@ -24,26 +24,19 @@ jobs:
       - name: Build
         run: npm run build --workspace=apps/web
 
-      - name: Clean hostname
-        id: ftp
+      - name: Deploy via lftp
         run: |
           HOST="${{ secrets.FTP_HOST }}"
           HOST="${HOST#ftp://}"
           HOST="${HOST#sftp://}"
           HOST="${HOST#ftps://}"
           HOST="${HOST%%/*}"
-          echo "host=$HOST" >> $GITHUB_OUTPUT
-
-      - name: Deploy to Hostinger via SFTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.0.0
-        with:
-          server: ${{ steps.ftp.outputs.host }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          local-dir: ./dist/apps/web/
-          server-dir: /
-          protocol: sftp
-          port: 22
-          exclude: |
-            .git*
-            .DS_Store
+          echo "Connecting to $HOST..."
+          lftp -u "${{ secrets.FTP_USERNAME }},${{ secrets.FTP_PASSWORD }}" "$HOST" -e "
+            set ssl:verify-certificate no;
+            set ftp:ssl-protect-data yes;
+            set net:timeout 30;
+            set net:max-retries 3;
+            mirror --reverse --verbose --delete --parallel=5 ./dist/apps/web/ /;
+            quit
+          "
