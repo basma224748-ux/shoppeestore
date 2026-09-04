@@ -129,13 +129,10 @@ onRecordCreateRequest(function(e) {
     // 3. Check balance
     var balance = customer.getFloat("balance") || 0;
     if (amount > balance) throw new BadRequestError("Insufficient balance");
-    // 4. Check store settings (global)
+    // 4. Check store settings
     var setting = null;
     try { setting = $app.findFirstRecordByData("store_settings", "storeName", "Shopee"); } catch(ex) { /* noop */ }
     if (!setting?.getBool("withdrawalsEnabled")) throw new BadRequestError("Withdrawals are currently unavailable");
-    // 4b. Check per-user withdrawal setting
-    var userWithdrawals = customer.getBool("withdrawalsEnabled");
-    if (userWithdrawals === false) throw new BadRequestError("Withdrawals are not available for your account");
     var minimum = setting.getFloat("minimumWithdrawal");
     var maximum = setting.getFloat("maximumWithdrawal");
     if (minimum > 0 && amount < minimum) throw new BadRequestError("Amount below minimum");
