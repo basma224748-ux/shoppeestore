@@ -25,7 +25,13 @@ const RepurchasesPage = () => {
 		setLoading(false);
 	}, []);
 
-	useEffect(() => { load(); }, [load]);
+	useEffect(() => {
+		load();
+		const subs = ['repurchases', 'orders', 'users'].map((col) =>
+			pb.collection(col).subscribe('*', () => load())
+		);
+		return () => subs.forEach((s) => s.then?.((fn) => fn()));
+	}, [load]);
 
 	const customers = users.filter((u) => !u.isAdmin);
 	const customerOrders = orders.filter((o) => o.owner === form.customerId);

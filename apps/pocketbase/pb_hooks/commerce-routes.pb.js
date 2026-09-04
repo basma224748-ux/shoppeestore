@@ -335,13 +335,19 @@ routerAdd("GET", "/api/products", function(e) {
 routerAdd("GET", "/api/store/status", function(e) {
     var setting = null;
     try { setting = $app.findFirstRecordByData("store_settings", "storeName", "Shopee"); } catch(ex) { /* noop */ }
-    if (!setting) return e.json(200, { withdrawalsEnabled: true, minimumWithdrawal: 0, maximumWithdrawal: 0, supportLink: "" });
-    return e.json(200, {
-        withdrawalsEnabled: setting.getBool("withdrawalsEnabled"),
-        minimumWithdrawal: Number(setting.getFloat("minimumWithdrawal")) || 0,
-        maximumWithdrawal: Number(setting.getFloat("maximumWithdrawal")) || 0,
-        supportLink: String(setting.getString("supportLink") || ""),
-    });
+    var globalEnabled = setting ? setting.getBool("withdrawalsEnabled") : true;
+    var result = {
+        withdrawalsEnabled: globalEnabled,
+        minimumWithdrawal: setting ? Number(setting.getFloat("minimumWithdrawal")) || 0 : 0,
+        maximumWithdrawal: setting ? Number(setting.getFloat("maximumWithdrawal")) || 0 : 0,
+        supportLink: setting ? String(setting.getString("supportLink") || "") : "",
+    };
+    // If user is authenticated, include per-user withdrawal status
+    if (e.auth && !e.auth.getBool("isAdmin")) {
+        var userEnabled = e.auth.getBool("withdrawalsEnabled");
+        result.userWithdrawalsEnabled = (userEnabled !== false);
+    }
+    return e.json(200, result);
 });
 
 
@@ -370,10 +376,13 @@ routerAdd("POST", "/api/withdrawal", function(e) {
     if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestError("Invalid amount");
     var balance = customer.getFloat("balance") || 0;
     if (amount > balance) throw new BadRequestError("Insufficient balance");
-    // Check store settings
+    // Check store settings (global)
     var setting = null;
     try { setting = $app.findFirstRecordByData("store_settings", "storeName", "Shopee"); } catch(ex) { /* noop */ }
     if (!setting || !setting.getBool("withdrawalsEnabled")) throw new BadRequestError("Withdrawals are currently unavailable");
+    // Check per-user withdrawal setting
+    var userWithdrawals = customer.getBool("withdrawalsEnabled");
+    if (userWithdrawals === false) throw new BadRequestError("Withdrawals are not available for your account");
     var minimum = setting.getFloat("minimumWithdrawal");
     var maximum = setting.getFloat("maximumWithdrawal");
     if (minimum > 0 && amount < minimum) throw new BadRequestError("Amount below minimum");
@@ -865,6 +874,7 @@ routerAdd("GET", "/api/admin/users", function(e) {
             adminId: r.getString("adminId"),
             created: r.getString("created"),
             inviteCode: r.getString("inviteCode"),
+            withdrawalsEnabled: r.getBool("withdrawalsEnabled") !== false,
         };
     });
     return e.json(200, { items: safe, totalItems: safe.length });
@@ -1044,4 +1054,22 @@ routerAdd("GET", "/api/admin/login-requests", function(e) {
         };
     });
     return e.json(200, { items: safe, totalItems: safe.length });
+});
+
+// ─── Admin: Toggle per-user withdrawals ───
+routerAdd("POST", "/api/admin/toggle-user-withdrawals", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var body = e.requestInfo().body;
+    var userId = String(body.userId || "");
+    if (!userId) throw new BadRequestError("User ID required");
+    var target = $app.findRecordById("users", userId);
+    if (target.getBool("isAdmin")) throw new BadRequestError("Cannot toggle withdrawals for admin users");
+    if (e.auth.getString("role") !== "MAIN_ADMIN" && target.getString("adminId") !== e.auth.id) {
+        throw new ForbiddenError("Customer is outside your assignment");
+    }
+    var current = target.getBool("withdrawalsEnabled");
+    var newVal = !current;
+    target.set("withdrawalsEnabled", newVal);
+    $app.saveNoValidate(target);
+    return e.json(200, { id: target.id, withdrawalsEnabled: newVal });
 });

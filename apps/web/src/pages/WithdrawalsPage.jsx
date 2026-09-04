@@ -63,7 +63,7 @@ const WithdrawalsPage = () => {
 		}
 	};
 
-	const withdrawalsEnabled = settings?.withdrawalsEnabled !== false;
+    const withdrawalsEnabled = settings?.withdrawalsEnabled !== false && settings?.userWithdrawalsEnabled !== false;
 
 	return (
 		<AppShell title={t("withdrawals.title")}>
@@ -140,10 +140,13 @@ const WithdrawalsPage = () => {
 								</p>
 							</form>
 						)}
-					</>
-				) : (
+					</>        ) : (
 					<div className="rounded-2xl border border-border bg-white p-4 text-center">
-						<p className="text-sm text-muted-foreground">{t("withdrawals.unavailable")}</p>
+						<p className="text-sm font-medium text-muted-foreground">
+							{settings?.withdrawalsEnabled === false 
+								? t("withdrawals.unavailable") 
+								: 'As saques não estão disponíveis para a sua conta no momento.'}
+						</p>
 					</div>
 				)}
 

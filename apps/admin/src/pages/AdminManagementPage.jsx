@@ -30,7 +30,13 @@ const AdminManagementPage = () => {
 		setLoading(false);
 	}, []);
 
-	useEffect(() => { load(); }, [load]);
+	useEffect(() => {
+		load();
+		const subs = ['users', 'invitations'].map((col) =>
+			pb.collection(col).subscribe('*', () => load())
+		);
+		return () => subs.forEach((s) => s.then?.((fn) => fn()));
+	}, [load]);
 
 	if (!isMainAdmin) {
 		return <AdminLayout><p className="py-16 text-center text-sm text-muted-foreground">Access denied. Main Admin only.</p></AdminLayout>;

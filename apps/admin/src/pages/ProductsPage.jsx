@@ -29,7 +29,13 @@ const ProductsPage = () => {
 		setLoading(false);
 	}, []);
 
-	useEffect(() => { load(); }, [load]);
+	useEffect(() => {
+		load();
+		const subs = ['products', 'categories'].map((col) =>
+			pb.collection(col).subscribe('*', () => load())
+		);
+		return () => subs.forEach((s) => s.then?.((fn) => fn()));
+	}, [load]);
 
 	const createProduct = async () => {
 		try {

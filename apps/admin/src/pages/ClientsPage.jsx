@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import pb from '@/lib/pocketbaseClient';
 import AdminLayout from '@/components/AdminLayout';
 import { money, formatDate } from '@/lib/utils';
-import { Search, X, Eye, WalletCards, Ticket, RefreshCw } from 'lucide-react';
+import { Search, X, Eye, WalletCards, Ticket, RefreshCw, ToggleLeft, ToggleRight } from 'lucide-react';
 
 const ClientsPage = () => {
 	const [users, setUsers] = useState([]);
@@ -61,11 +61,23 @@ const ClientsPage = () => {
 		}
 	};
 
-	const filtered = users.filter((u) => {
+    const filtered = users.filter((u) => {
 		const q = search.toLowerCase();
 		if (!q) return true;
 		return [u.username, u.email, u.id, u.inviteCode].some((v) => String(v || '').toLowerCase().includes(q));
 	});
+
+	const toggleUserWithdrawals = async (user) => {
+		try {
+			const res = await pb.send('/api/admin/toggle-user-withdrawals', {
+				method: 'POST',
+				body: { userId: user.id },
+			});
+			setUsers((prev) => prev.map((u) => u.id === user.id ? { ...u, withdrawalsEnabled: res.withdrawalsEnabled } : u));
+		} catch (err) {
+			console.error(err);
+		}
+	};
 
 	if (selectedClient) {
 		const client = users.find((u) => u.id === selectedClient);
@@ -179,6 +191,12 @@ const ClientsPage = () => {
 									</div>
 								</div>
 								<div className="flex shrink-0 gap-1">
+									<button onClick={() => toggleUserWithdrawals(u)}
+										className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium ${u.withdrawalsEnabled !== false ? 'border-emerald-200 text-emerald-700' : 'border-red-200 text-red-700'}`}
+										title={u.withdrawalsEnabled !== false ? 'Withdrawals ON — click to disable' : 'Withdrawals OFF — click to enable'}>
+										{u.withdrawalsEnabled !== false ? <ToggleRight className="h-3.5 w-3.5" /> : <ToggleLeft className="h-3.5 w-3.5" />}
+										{u.withdrawalsEnabled !== false ? 'Withdrawable' : 'No Withdrawal'}
+									</button>
 									<button onClick={() => loadClientHistory(u.id)} className="rounded-lg border border-border p-2 hover:bg-secondary" title="View"><Eye className="h-4 w-4" /></button>
 									<button onClick={() => setBalanceModal({ user: u, field: 'balance' })} className="rounded-lg border border-border p-2 hover:bg-secondary" title="Balance"><WalletCards className="h-4 w-4" /></button>
 									<button onClick={() => setBalanceModal({ user: u, field: 'points' })} className="rounded-lg border border-border p-2 hover:bg-secondary" title="Points"><Ticket className="h-4 w-4" /></button>

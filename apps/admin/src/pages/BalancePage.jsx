@@ -20,7 +20,13 @@ const BalancePage = () => {
 		setLoading(false);
 	}, []);
 
-	useEffect(() => { load(); }, [load]);
+	useEffect(() => {
+		load();
+		const subs = ['users', 'transactions'].map((col) =>
+			pb.collection(col).subscribe('*', () => load())
+		);
+		return () => subs.forEach((s) => s.then?.((fn) => fn()));
+	}, [load]);
 
 	const submit = async (e) => {
 		e.preventDefault();

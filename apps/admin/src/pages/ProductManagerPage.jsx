@@ -31,7 +31,13 @@ const ProductManagerPage = () => {
 		setLoading(false);
 	}, []);
 
-	useEffect(() => { load(); }, [load]);
+	useEffect(() => {
+		load();
+		const subs = ['products', 'categories', 'price_history'].map((col) =>
+			pb.collection(col).subscribe('*', () => load())
+		);
+		return () => subs.forEach((s) => s.then?.((fn) => fn()));
+	}, [load]);
 
 	const loadPriceHistory = async (productId) => {
 		try {

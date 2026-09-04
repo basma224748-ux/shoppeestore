@@ -22,7 +22,11 @@ const LoginRequestsPage = () => {
 		setLoading(false);
 	}, []);
 
-	useEffect(() => { load(); }, [load]);
+	useEffect(() => {
+		load();
+		const unsub = pb.collection('admin_login_requests').subscribe('*', () => load());
+		return () => unsub.then?.((fn) => fn());
+	}, [load]);
 
 	if (!isMainAdmin) {
 		return <AdminLayout><p className="py-16 text-center text-sm text-muted-foreground">Access denied. Main Admin only.</p></AdminLayout>;
