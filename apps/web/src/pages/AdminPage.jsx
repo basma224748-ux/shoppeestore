@@ -85,24 +85,14 @@ const AdminPage = () => {
                 const [users, products, categories, orders, withdrawals, invitations, loginRequests = []] = result;
                 setData({ users, products, categories, orders, withdrawals, invitations, loginRequests });
             })
-            .catch(async (err) => {
-                // If 403, token may be stale — try to refresh auth and retry once
-                if (String(err?.status) === '403' || String(err?.message || '').includes('403')) {
-                    try {
-                        await pb.collection('users').authRefresh();
-                        // Retry load after refresh
-                        const result = await Promise.all([
-                            pb.send('/api/admin/users').then(r => r.items || []),
-                            pb.send('/api/admin/products').then(r => r.items || []),
-                            pb.send('/api/admin/categories').then(r => r.items || []),
-                            pb.send('/api/admin/orders').then(r => r.items || []),
-                            pb.send('/api/admin/withdrawals').then(r => r.items || []),
-                            pb.send('/api/admin/invitations').then(r => r.items || []),
-                            ...(user?.role === 'MAIN_ADMIN' ? [pb.send('/api/admin/login-requests').then(r => r.items || [])] : []),
-                        ]);
-                        const [users, products, categories, orders, withdrawals, invitations, loginRequests = []] = result;
-                        setData({ users, products, categories, orders, withdrawals, invitations, loginRequests });
-                    } catch { /* refresh failed, user needs to log out/in */ }
+            .catch((err) => {
+                const errMsg = String(err?.message || '') + String(err?.data?.message || '');
+                const isAuthErr = errMsg.includes('Admin access required') || errMsg.includes('403') ||
+                    String(err?.status) === '403' || String(err?.status) === '401';
+                if (isAuthErr) {
+                    // Token is invalid/expired — force logout so user can re-login
+                    logout();
+                    window.location.href = '/login';
                 }
             });
     }, [user?.role]);
@@ -121,6 +111,12 @@ const AdminPage = () => {
             toast({ title: msg });
             load();
         } catch (error) {
+            const errMsg = String(error?.message || '') + String(error?.data?.message || '');
+            if (errMsg.includes('Admin access required') || errMsg.includes('403') || errMsg.includes('401')) {
+                logout();
+                window.location.href = '/login';
+                return;
+            }
             toast({ title: 'Não foi possível concluir', description: getErrorMessage(error), variant: 'destructive' });
         }
     };
