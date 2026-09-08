@@ -10,8 +10,8 @@ import { useFavorites } from '@/contexts/FavoritesContext';
 import { toast } from '@/hooks/use-toast';
 
 const banners = [
-    'https://picsum.photos/seed/shopee-banner-1/800/400',
-    'https://picsum.photos/seed/shopee-banner-2/800/400',
+    'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?q=80&w=800&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1607082349566-187342175e2f?q=80&w=800&auto=format&fit=crop',
 ];
 
 const ProductCard = ({ p }) => {
