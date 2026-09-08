@@ -10,21 +10,25 @@ import { buildPixPayload } from '@/lib/pixCode';
 const statusTone = (s) => s === 'approved' ? 'bg-emerald-50 text-emerald-700' : s === 'rejected' ? 'bg-red-50 text-red-700' : 'bg-orange-50 text-orange-700';
 const statusLabel = (s) => s === 'approved' ? 'Aprovado' : s === 'rejected' ? 'Rejeitado' : 'Pendente';
 
+const DEFAULT_USDT_ADDRESS = 'TX9zUsdtTRC20WalletAddress88888888';
+
 const DepositsPage = () => {
     const { user, refreshUser } = useAuth();
     const [deposits, setDeposits] = useState([]);
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
-    const [form, setForm] = useState({ amount: '', method: 'PIX', pixKey: '' });
+    const [form, setForm] = useState({ amount: '', method: 'USDT (TRC20)', pixKey: '' });
     const [submitting, setSubmitting] = useState(false);
     const [storePixKey, setStorePixKey] = useState('');
     const [qrDataUrl, setQrDataUrl] = useState('');
     const [copied, setCopied] = useState('');
     const [charge, setCharge] = useState(null);
 
+    const walletAddress = storePixKey || DEFAULT_USDT_ADDRESS;
+
     const pixPayload = useMemo(
-        () => buildPixPayload({ key: storePixKey, amount: Number(form.amount) || 0 }),
-        [storePixKey, form.amount],
+        () => walletAddress,
+        [walletAddress],
     );
 
     useEffect(() => {
@@ -113,32 +117,25 @@ const DepositsPage = () => {
 
                 {showForm && (
                     <form onSubmit={submit} className="space-y-3 rounded-2xl border border-border bg-white p-3">
-                        {storePixKey && (
-                            <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">
-                                <p className="text-xs font-bold text-primary">Pague via PIX para a chave da loja</p>
-                                {qrDataUrl && (
-                                    <div className="mx-auto mt-2 w-fit rounded-xl bg-white p-2">
-                                        <img src={qrDataUrl} alt="QR code PIX" className="h-44 w-44" />
-                                    </div>
-                                )}
-                                <p className="mt-2 text-center break-all font-mono text-xs font-bold text-foreground">{storePixKey}</p>
-                                <div className="mt-2 flex flex-wrap justify-center gap-2">
-                                    <button type="button" onClick={() => copyText('key', storePixKey)}
-                                        className="rounded-lg border border-primary/30 bg-white px-3 py-1.5 text-[11px] font-bold text-primary">
-                                        {copied === 'key' ? 'Copiado!' : 'Copiar chave PIX'}
-                                    </button>
-                                    {pixPayload && (
-                                        <button type="button" onClick={() => copyText('code', pixPayload)}
-                                            className="rounded-lg border border-border bg-white px-3 py-1.5 text-[11px] font-bold text-muted-foreground">
-                                            {copied === 'code' ? 'Copiado!' : 'Copiar código PIX'}
-                                        </button>
-                                    )}
+                        <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">
+                            <p className="text-xs font-bold text-primary text-center">Carteira Digital USDT (TRC20)</p>
+                            {qrDataUrl && (
+                                <div className="mx-auto mt-2 w-fit rounded-xl bg-white p-2 border border-border">
+                                    <img src={qrDataUrl} alt="QR code USDT TRC20" className="h-44 w-44" />
                                 </div>
-                                <p className="mt-2 text-center text-[11px] text-muted-foreground">
-                                    Escaneie ou copie para pagar no seu banco. Depois envie a solicitação abaixo para confirmar.
-                                </p>
+                            )}
+                            <p className="mt-2 text-center break-all font-mono text-xs font-bold text-foreground bg-white p-2 rounded-lg border border-border">{walletAddress}</p>
+                            <div className="mt-2 flex flex-wrap justify-center gap-2">
+                                <button type="button" onClick={() => copyText('wallet', walletAddress)}
+                                    className="rounded-lg border border-primary/30 bg-white px-3 py-1.5 text-[11px] font-bold text-primary active:scale-95 transition">
+                                    {copied === 'wallet' ? 'Copiado!' : 'Copiar endereço da carteira'}
+                                </button>
                             </div>
-                        )}
+                            <p className="mt-2 text-center text-[11px] text-muted-foreground">
+                                Escaneie o QR Code ou copie o endereço da carteira USDT (TRC20) acima para realizar a transferência.
+                            </p>
+                        </div>
+
                         <div className="grid gap-2">
                             <label className="text-xs font-medium text-muted-foreground">Valor do depósito</label>
                             <input required type="number" min="1" step="0.01" placeholder="Ex.: 100.00"
@@ -149,14 +146,15 @@ const DepositsPage = () => {
                             <label className="text-xs font-medium text-muted-foreground">Forma de pagamento</label>
                             <select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}
                                 className="w-full rounded-xl border border-input px-3 py-2.5 text-sm">
+                                <option value="USDT (TRC20)">USDT (TRC20)</option>
+                                <option value="Binance Pay">Binance Pay</option>
+                                <option value="Bybit Wallet">Bybit Wallet</option>
                                 <option value="PIX">PIX</option>
-                                <option value="TED">TED / transferência bancária</option>
-                                <option value="Depósito em conta">Depósito em conta</option>
                             </select>
                         </div>
                         <div className="grid gap-2">
-                            <label className="text-xs font-medium text-muted-foreground">Chave PIX ou conta de origem <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
-                            <input placeholder="CPF, e-mail, telefone ou conta bancária" value={form.pixKey}
+                            <label className="text-xs font-medium text-muted-foreground">Endereço da carteira ou TXID de origem <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
+                            <input placeholder="Endereço da carteira, e-mail da Binance ou TXID" value={form.pixKey}
                                 onChange={(e) => setForm({ ...form, pixKey: e.target.value })}
                                 className="w-full rounded-xl border border-input px-3 py-2.5 text-sm" />
                         </div>
@@ -164,9 +162,9 @@ const DepositsPage = () => {
                         <div className="rounded-xl bg-muted p-3 text-xs">
                             <p className="font-bold">Como funciona</p>
                             <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-muted-foreground">
-                                <li>Envie o valor via PIX ou transferência para a conta da loja.</li>
+                                <li>Envie o valor em USDT (TRC20) ou via wallet digital para a carteira da loja.</li>
                                 <li>Informe o valor e a forma de pagamento acima.</li>
-                                <li>A equipe confirma o recebimento e o saldo é creditado.</li>
+                                <li>A equipe confirma o recebimento na blockchain/carteira e o saldo é creditado.</li>
                             </ol>
                         </div>
 
