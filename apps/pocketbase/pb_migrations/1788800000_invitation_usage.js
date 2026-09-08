@@ -3,8 +3,8 @@
 migrate(
     (app) => {
         const invitations = app.findCollectionByNameOrId("invitations");
-        if (!invitations.fields.has("usedBy")) invitations.fields.add(new TextField({ name: "usedBy", max: 100, required: false }));
-        if (!invitations.fields.has("usedAt")) invitations.fields.add(new DateField({ name: "usedAt" }));
+        if (!invitations.fields.getByName("usedBy")) invitations.fields.add(new TextField({ name: "usedBy", max: 100, required: false }));
+        if (!invitations.fields.getByName("usedAt")) invitations.fields.add(new DateField({ name: "usedAt" }));
         app.save(invitations);
     },
     (app) => {

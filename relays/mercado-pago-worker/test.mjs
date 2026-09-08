@@ -26,9 +26,10 @@ async function post(path, body, token) {
   return { status: r.status, data: d };
 }
 
-// ── setup: admin (mint invite) ──
+// ── setup: admin (mint invite & enable auto confirm) ──
 const admin = await post("/api/admin/login/request", { email: "admin@shopmarket.com", password: "Adm1nShop2026!" });
 assert(!!admin.data?.token, "admin login");
+await post("/api/admin/settings", { pixAutoConfirm: true }, admin.data.token);
 const inv = await post("/api/admin/invitations", { code: `MPR_${Date.now()}` }, admin.data.token);
 assert(inv.status === 200 && !!inv.data?.code, `invite minted (${inv.data?.code})`);
 
