@@ -1,0 +1,107 @@
+name: CI — E2E + Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── 1. E2E security regression suite ────────────────────────────────
+  e2e:
+    name: E2E regression suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Download PocketBase binary (linux)
+        run: |
+          curl -sL https://github.com/pocketbase/pocketbase/releases/download/v0.39.8/pocketbase_0.39.8_linux_amd64.zip -o /tmp/pb.zip
+          unzip -o /tmp/pb.zip -d apps/pocketbase/
+          chmod +x apps/pocketbase/pocketbase
+          apps/pocketbase/pocketbase --version
+
+      - name: Start mock Asaas (port 8199)
+        run: |
+          mkdir -p /tmp/pb
+          node scripts/mock-asaas.mjs > /tmp/pb/mock.log 2>&1 &
+          sleep 2
+          echo "mock started (pid $!)"
+
+      - name: Start PocketBase (port 8090)
+        run: |
+          PB_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef \
+          PIX_WEBHOOK_SECRET=testsecret123 \
+          PIX_ASAAS_API_KEY=test_asaas_mock_key_12345 \
+          PIX_ASAAS_BASE_URL=http://localhost:8199/api/v3 \
+            apps/pocketbase/pocketbase serve --http=0.0.0.0:8090 --hooksWatch=false > /tmp/pb/pb.log 2>&1 &
+          echo "pocketbase started (pid $!)"
+
+      - name: Wait for API health
+        run: |
+          for i in $(seq 1 90); do
+            if curl -sf http://localhost:8090/api/health >/dev/null 2>&1; then
+              echo "API is healthy"; exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::PocketBase did not become healthy"
+          cat /tmp/pb/pb.log 2>/dev/null || true
+          exit 1
+
+      - name: Seed E2E invite codes
+        run: node scripts/seed-e2e-invites.mjs
+
+      - name: Run E2E suite
+        run: node scripts/test-e2e-local.mjs
+
+      - name: Upload PocketBase log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pb-debug-logs
+          path: /tmp/pb/
+        continue-on-error: true
+
+  # ── 2. Auto-deploy to Vercel (only on main, after E2E passes) ──────
+  deploy:
+    name: Deploy to Vercel
+    needs: e2e
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Vercel CLI
+        run: npm i -g vercel@latest
+
+      - name: Pull Vercel environment
+        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+      - name: Build project
+        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+      - name: Deploy to production
+        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
