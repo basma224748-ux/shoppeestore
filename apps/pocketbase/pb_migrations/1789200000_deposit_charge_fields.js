@@ -3,11 +3,9 @@
 migrate(
     (app) => {
         const deposits = app.findCollectionByNameOrId("deposits");
-        deposits.fields.add(
-            new TextField({ name: "paymentId", max: 100, required: false }),
-            new TextField({ name: "pixQrCode", max: 200000, required: false }),
-            new TextField({ name: "pixCopyPaste", max: 2000, required: false }),
-        );
+        if (!deposits.fields.has("paymentId")) deposits.fields.add(new TextField({ name: "paymentId", max: 100, required: false }));
+        if (!deposits.fields.has("pixQrCode")) deposits.fields.add(new TextField({ name: "pixQrCode", max: 200000, required: false }));
+        if (!deposits.fields.has("pixCopyPaste")) deposits.fields.add(new TextField({ name: "pixCopyPaste", max: 2000, required: false }));
         app.save(deposits);
     },
     (app) => {

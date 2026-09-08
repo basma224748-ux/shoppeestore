@@ -2,9 +2,14 @@
 
 migrate(
     (app) => {
+        // Idempotent: skip if a partially-applied earlier deploy already created it.
+        let deposits = null;
+        try { deposits = app.findCollectionByNameOrId("deposits"); } catch(e) { deposits = null; }
+        if (deposits) { console.log("migrate 1788900000: deposits already exists, skipping"); return; }
+
         const users = app.findCollectionByNameOrId("users");
 
-        const deposits = new Collection({
+        deposits = new Collection({
             type: "base",
             name: "deposits",
             listRule: "@request.auth.id != '' && (@request.auth.id = owner || @request.auth.isAdmin = true)",
@@ -27,10 +32,6 @@ migrate(
         app.save(deposits);
     },
     (app) => {
-        try {
-            app.delete(app.findCollectionByNameOrId("deposits"));
-        } catch (e) {
-            void e;
-        }
+        try { app.delete(app.findCollectionByNameOrId("deposits")); } catch (e) { void e; }
     },
 );

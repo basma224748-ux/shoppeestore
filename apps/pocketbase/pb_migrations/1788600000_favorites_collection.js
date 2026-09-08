@@ -2,9 +2,14 @@
 
 migrate(
     (app) => {
+        // Idempotent: skip if a partially-applied earlier deploy already created it.
+        let favorites = null;
+        try { favorites = app.findCollectionByNameOrId("favorites"); } catch(e) { favorites = null; }
+        if (favorites) { console.log("migrate 1788600000: favorites already exists, skipping"); return; }
+
         const users = app.findCollectionByNameOrId("users");
         const products = app.findCollectionByNameOrId("products");
-        const favorites = new Collection({
+        favorites = new Collection({
             type: "base",
             name: "favorites",
             listRule: "@request.auth.id != '' && owner = @request.auth.id",

@@ -3,21 +3,17 @@
 migrate(
     (app) => {
         const products = app.findCollectionByNameOrId("products");
-        products.fields.add(
-            new TextField({ name: "variations", max: 1000, required: false }),
-            new FileField({
-                name: "imageFile",
-                maxSelect: 1,
-                maxSize: 5242880,
-                mimeTypes: ["image/png", "image/jpeg", "image/webp", "image/gif"],
-            }),
-        );
+        if (!products.fields.has("variations")) products.fields.add(new TextField({ name: "variations", max: 1000, required: false }));
+        if (!products.fields.has("imageFile")) products.fields.add(new FileField({
+            name: "imageFile",
+            maxSelect: 1,
+            maxSize: 5242880,
+            mimeTypes: ["image/png", "image/jpeg", "image/webp", "image/gif"],
+        }));
         app.save(products);
 
         const orders = app.findCollectionByNameOrId("orders");
-        orders.fields.add(
-            new TextField({ name: "variation", max: 200, required: false }),
-        );
+        if (!orders.fields.has("variation")) orders.fields.add(new TextField({ name: "variation", max: 200, required: false }));
         app.save(orders);
     },
     (app) => {

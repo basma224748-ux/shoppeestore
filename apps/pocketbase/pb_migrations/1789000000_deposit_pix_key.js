@@ -3,9 +3,7 @@
 migrate(
     (app) => {
         const settings = app.findCollectionByNameOrId("store_settings");
-        settings.fields.add(
-            new TextField({ name: "depositPixKey", max: 200, required: false }),
-        );
+        if (!settings.fields.has("depositPixKey")) settings.fields.add(new TextField({ name: "depositPixKey", max: 200, required: false }));
         app.save(settings);
     },
     (app) => {
