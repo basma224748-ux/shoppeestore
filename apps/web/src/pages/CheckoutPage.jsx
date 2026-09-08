@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet';
 import { useLocation, useNavigate } from 'react-router-dom';
 import pb from '@/lib/pocketbaseClient';
 import AppShell, { money } from '@/components/AppShell';
+import ProductImage from '@/components/ProductImage';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
@@ -20,12 +21,12 @@ const CheckoutPage = () => {
 
     useEffect(() => {
         if (state?.productId) {
-            pb.collection('products').getOne(state.productId).then((p) => setDirect({ ...p, qty: state.qty || 1 })).catch(() => {});
+            pb.collection('products').getOne(state.productId).then((p) => setDirect({ ...p, qty: state.qty || 1, variation: state.variation || '' })).catch(() => {});
         }
     }, [state]);
 
     const lines = direct
-        ? [{ id: direct.id, title: direct.title, image: direct.image, price: direct.price, qty: direct.qty }]
+        ? [{ id: direct.id, title: direct.title, image: direct.image, price: direct.price, qty: direct.qty, variation: direct.variation || '' }]
         : items;
     const sum = lines.reduce((s, i) => s + i.price * i.qty, 0) || (direct ? 0 : total);
     const balance = Number(user?.balance || 0);
@@ -37,7 +38,7 @@ const CheckoutPage = () => {
         try {
             await pb.send('/api/commerce/checkout', {
                 method: 'POST',
-                body: { items: lines.map((line) => ({ productId: line.id, qty: line.qty })) },
+                body: { items: lines.map((line) => ({ productId: line.id, qty: line.qty, variation: line.variation || '' })) },
             });
             await pb.collection('users').authRefresh();
             if (!direct) clear();
@@ -61,9 +62,12 @@ const CheckoutPage = () => {
                     <p className="border-b border-border p-3 text-xs font-semibold text-muted-foreground">{t("checkout.productSummary")}</p>
                     {lines.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{t("checkout.noItems")}</p>}
                     {lines.map((l) => (
-                        <div key={l.id} className="flex gap-3 p-3">
-                            <img src={l.image} alt={l.title} className="h-16 w-16 rounded-lg object-cover" />
-                            <p className="flex-1 line-clamp-3 text-xs">{l.title}</p>
+                        <div key={`${l.id}::${l.variation || ''}`} className="flex gap-3 p-3">
+                            <ProductImage src={l.image} alt={l.title} className="h-16 w-16 rounded-lg object-cover" />
+                            <div className="flex-1">
+                                <p className="line-clamp-3 text-xs">{l.title}</p>
+                                {l.variation && <p className="mt-0.5 text-[11px] text-muted-foreground">Variação: {l.variation}</p>}
+                            </div>
                             <span className="text-xs text-muted-foreground">x{l.qty}</span>
                         </div>
                     ))}

@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import AdminLayout from '@/components/AdminLayout';
 import StatCard from '@/components/StatCard';
 import { money, formatDate } from '@/lib/utils';
-import { Users, UserCheck, WalletCards, Archive, ShoppingCart, Landmark, TrendingUp, RefreshCw } from 'lucide-react';
+import { Users, UserCheck, WalletCards, Archive, ShoppingCart, Landmark, ArrowDownToLine, TrendingUp, RefreshCw } from 'lucide-react';
 
 const DashboardPage = () => {
 	const { user, isMainAdmin } = useAuth();
@@ -15,13 +15,14 @@ const DashboardPage = () => {
 	const load = async () => {
 		setRefreshing(true);
 		try {
-			const [users, orders, withdrawals, repurchases, transactions, reports] = await Promise.all([
+			const [users, orders, withdrawals, repurchases, transactions, reports, deposits] = await Promise.all([
 				pb.collection('users').getFullList({ sort: '-created' }),
 				pb.collection('orders').getFullList({ sort: '-created' }),
 				pb.collection('withdrawals').getFullList({ sort: '-created' }),
 				pb.collection('repurchases').getFullList({ sort: '-created' }),
 				pb.collection('transactions').getFullList({ sort: '-created', perPage: 20 }),
 				isMainAdmin ? pb.send('/api/admin/reports', { params: { period: 'all' } }).catch(() => null) : null,
+				pb.collection('deposits').getFullList({ sort: '-created' }).catch(() => []),
 			]);
 
 			const customers = users.filter((u) => !u.isAdmin);
@@ -29,6 +30,9 @@ const DashboardPage = () => {
 			const activeCustomers = customers.filter((u) => u.active);
 			const pendingW = withdrawals.filter((w) => w.status === 'pending');
 			const pendingLogins = isMainAdmin ? await pb.collection('admin_login_requests').getFullList({ filter: 'status = "PENDING"' }).catch(() => []) : [];
+			const pendingDeposits = deposits.filter((d) => d.status === 'pending');
+			const now = new Date();
+			const monthDeposits = deposits.filter((d) => d.status === 'approved' && new Date(d.created).getMonth() === now.getMonth() && new Date(d.created).getFullYear() === now.getFullYear());
 
 			setData({
 				customers, admins, activeCustomers, orders, withdrawals, repurchases, transactions,
@@ -36,6 +40,8 @@ const DashboardPage = () => {
 				totalBalance: customers.reduce((s, c) => s + Number(c.balance || 0), 0),
 				totalVault: customers.reduce((s, c) => s + Number(c.vault || 0), 0),
 				totalPurchasesValue: orders.reduce((s, o) => s + Number(o.total || 0), 0),
+				pendingDeposits,
+				depositedThisMonth: monthDeposits.reduce((s, d) => s + Number(d.amount || 0), 0),
 			});
 		} catch (err) {
 			console.error('Dashboard load error:', err);
@@ -47,7 +53,7 @@ const DashboardPage = () => {
 
 	useEffect(() => {
 		load();
-		const subs = ['users','orders','withdrawals','repurchases','transactions'].map(col =>
+		const subs = ['users','orders','withdrawals','repurchases','transactions','deposits'].map(col =>
 			pb.collection(col).subscribe('*', () => load())
 		);
 		return () => subs.forEach(s => s.then?.(fn => fn()));
@@ -81,6 +87,8 @@ const DashboardPage = () => {
 					<StatCard label="Total Purchases" value={data.orders.length} icon={ShoppingCart} trend={money(data.totalPurchasesValue) + ' revenue'} />
 					<StatCard label="Total Repurchases" value={data.repurchases.length} icon={Archive} />
 					<StatCard label="Pending Withdrawals" value={data.pendingWithdrawals.length} icon={Landmark} />
+					<StatCard label="Pending Deposits" value={data.pendingDeposits.length} icon={ArrowDownToLine} />
+					<StatCard label="Deposited This Month" value={money(data.depositedThisMonth)} icon={TrendingUp} />
 					{isMainAdmin && <StatCard label="Total Admins" value={data.admins.length} icon={Users} />}
 				</div>
 

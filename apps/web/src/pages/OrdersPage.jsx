@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet';
 import pb from '@/lib/pocketbaseClient';
 import AppShell, { money } from '@/components/AppShell';
+import ProductImage from '@/components/ProductImage';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
@@ -72,9 +73,10 @@ const OrdersPage = () => {
                                 <span>{new Date(o.created).toLocaleString('pt-BR')}</span>
                             </div>
                             <div className="mt-2 flex gap-3">
-                                <img src={o.imageSnapshot} alt={o.titleSnapshot} className="h-16 w-16 rounded-lg object-cover" />
+                                <ProductImage src={o.imageSnapshot} alt={o.titleSnapshot} className="h-16 w-16 rounded-lg object-cover" />
                                 <div className="flex-1">
                                     <p className="line-clamp-2 text-xs">{o.titleSnapshot}</p>
+                                    {o.variation && <p className="mt-0.5 text-[11px] text-muted-foreground">Variação: {o.variation}</p>}
                                     <p className="text-sm font-extrabold text-primary">{money(o.total)}</p>
                                     <p className="text-[11px] text-muted-foreground">Status: {o.status}</p>
                                 </div>

@@ -1,0 +1,12 @@
+name = "mercado-pago-pix-relay"
+main = "src/worker.mjs"
+compatibility_date = "2026-01-01"
+
+# Public vars (edit or override with wrangler)
+[vars]
+PIX_WEBHOOK_URL = "https://YOUR-APP.up.railway.app/api/pix/webhook"
+MP_API_BASE = "https://api.mercadopago.com"
+
+# Secrets — set with `wrangler secret put` (never commit):
+#   MP_ACCESS_TOKEN    = Mercado Pago access token (BEARER_TOKEN)
+#   PIX_WEBHOOK_SECRET = must equal the PocketBase PIX_WEBHOOK_SECRET env var

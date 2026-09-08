@@ -7,7 +7,9 @@
     "dev": "concurrently --kill-others --raw \"npm run dev --prefix apps/web\" \"npm run dev --prefix apps/admin\" \"npm run dev --prefix apps/pocketbase\"",
     "build": "concurrently --raw \"npm run build --prefix apps/web\" \"npm run build --prefix apps/admin\"",
     "start": "concurrently --kill-others --raw \"npm run start --prefix apps/pocketbase\"",
-    "lint": "concurrently --raw \"npm run lint --prefix apps/web\""
+    "lint": "concurrently --raw \"npm run lint --prefix apps/web\"",
+    "asaas:sandbox": "node scripts/asaas-sandbox.mjs",
+    "asaas:railway": "node scripts/railway-asaas-setup.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.4",

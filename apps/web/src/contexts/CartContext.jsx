@@ -10,6 +10,8 @@ const read = () => {
     }
 };
 
+const lineKey = (productId, variation = '') => `${productId}::${variation}`;
+
 export const CartProvider = ({ children }) => {
     const [items, setItems] = useState(read);
 
@@ -22,14 +24,15 @@ export const CartProvider = ({ children }) => {
             items,
             count: items.reduce((s, i) => s + i.qty, 0),
             total: items.reduce((s, i) => s + i.qty * i.price, 0),
-            add: (product, qty = 1) =>
+            add: (product, qty = 1, variation = '') =>
                 setItems((prev) => {
-                    const found = prev.find((i) => i.id === product.id);
-                    if (found) return prev.map((i) => (i.id === product.id ? { ...i, qty: i.qty + qty } : i));
-                    return [...prev, { id: product.id, title: product.title, price: product.price, image: product.image, qty }];
+                    const key = lineKey(product.id, variation);
+                    const found = prev.find((i) => i.key === key);
+                    if (found) return prev.map((i) => (i.key === key ? { ...i, qty: i.qty + qty } : i));
+                    return [...prev, { key, id: product.id, title: product.title, price: product.price, image: product.image, qty, variation }];
                 }),
-            setQty: (id, qty) => setItems((prev) => prev.map((i) => (i.id === id ? { ...i, qty: Math.max(1, qty) } : i))),
-            remove: (id) => setItems((prev) => prev.filter((i) => i.id !== id)),
+            setQty: (key, qty) => setItems((prev) => prev.map((i) => (i.key === key ? { ...i, qty: Math.max(1, qty) } : i))),
+            remove: (key) => setItems((prev) => prev.filter((i) => i.key !== key)),
             clear: () => setItems([]),
         }),
         [items],

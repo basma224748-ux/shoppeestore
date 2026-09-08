@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import pb from '@/lib/pocketbaseClient';
 import AdminLayout from '@/components/AdminLayout';
-import { money, formatDate, slugify } from '@/lib/utils';
+import { money, formatDate, slugify, resolveImage } from '@/lib/utils';
 import { Package, Plus, ExternalLink, Copy, Check } from 'lucide-react';
 
 const input = 'w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10';
@@ -10,7 +10,7 @@ const ProductsPage = () => {
 	const [products, setProducts] = useState([]);
 	const [categories, setCategories] = useState([]);
 	const [loading, setLoading] = useState(true);
-	const [form, setForm] = useState({ title: '', price: '', originalPrice: '', image: '', category: '', description: '', sku: '' });
+	const [form, setForm] = useState({ title: '', price: '', originalPrice: '', image: '', category: '', description: '', sku: '', variations: '' });
 	const [createdLink, setCreatedLink] = useState('');
 	const [copied, setCopied] = useState(false);
 	const [editingProduct, setEditingProduct] = useState(null);
@@ -42,11 +42,12 @@ const ProductsPage = () => {
 				const s = slugify(form.title);
 			const created = await pb.collection('products').create({
 				...form, price: Number(form.price), originalPrice: Number(form.originalPrice), active: true,
+				variations: JSON.stringify(form.variations.split(',').map((v) => v.trim()).filter(Boolean)),
 				slug: s, productUrl: `/product/${s}`,
 			});
 			const fullUrl = `${window.location.origin}${created.productUrl || `/product/${created.id}`}`;
 			setCreatedLink(fullUrl);
-			setForm({ title: '', price: '', originalPrice: '', image: '', category: '', description: '', sku: '' });
+			setForm({ title: '', price: '', originalPrice: '', image: '', category: '', description: '', sku: '', variations: '' });
 			load();
 		} catch (err) {
 			console.error(err);
@@ -57,6 +58,7 @@ const ProductsPage = () => {
 		try {
 			await pb.collection('products').update(editingProduct.id, {
 				...editForm, price: Number(editForm.price), originalPrice: Number(editForm.originalPrice),
+				variations: JSON.stringify(editForm.variations.split(',').map((v) => v.trim()).filter(Boolean)),
 			});
 			setEditingProduct(null);
 			load();
@@ -96,6 +98,7 @@ const ProductsPage = () => {
 						<input className={input} placeholder="Title" value={editForm.title || ''} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} />
 						<textarea className={`${input} min-h-20`} placeholder="Description" value={editForm.description || ''} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} />
 						<input className={input} placeholder="Image URL" value={editForm.image || ''} onChange={(e) => setEditForm({ ...editForm, image: e.target.value })} />
+						<input className={input} placeholder="Variations (comma-separated, e.g. Preta, Marrom, Bege)" value={editForm.variations || ''} onChange={(e) => setEditForm({ ...editForm, variations: e.target.value })} />
 						<div className="grid grid-cols-2 gap-3">
 							<input className={input} type="number" placeholder="Price" value={editForm.price || ''} onChange={(e) => setEditForm({ ...editForm, price: e.target.value })} />
 							<input className={input} type="number" placeholder="Original Price" value={editForm.originalPrice || ''} onChange={(e) => setEditForm({ ...editForm, originalPrice: e.target.value })} />
@@ -126,6 +129,7 @@ const ProductsPage = () => {
 					<input className={input} placeholder="Product title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
 					<textarea className={`${input} min-h-16`} placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
 					<input className={input} placeholder="Image URL" value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} />
+					<input className={input} placeholder="Variations (comma-separated, e.g. 15, 16, 17)" value={form.variations} onChange={(e) => setForm({ ...form, variations: e.target.value })} />
 					<div className="grid grid-cols-2 gap-3">
 						<input className={input} type="number" placeholder="Price" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
 						<input className={input} type="number" placeholder="Original Price" value={form.originalPrice} onChange={(e) => setForm({ ...form, originalPrice: e.target.value })} />
@@ -164,14 +168,14 @@ const ProductsPage = () => {
 					<div className="space-y-2">
 						{products.map((p) => (
 							<div key={p.id} className="flex items-center gap-3 rounded-xl border border-border bg-white p-3">
-								{p.image && <img src={p.image} alt={p.title} className="h-14 w-14 rounded-lg object-cover" />}
+								{p.image && <img src={resolveImage(p.image)} alt={p.title} className="h-14 w-14 rounded-lg object-cover" />}
 								<div className="min-w-0 flex-1">
 									<p className="truncate text-sm font-semibold">{p.title}</p>
 									<p className="text-xs text-muted-foreground">{money(p.price)} {p.sku ? `· SKU: ${p.sku}` : ''}</p>
 									<p className="text-[11px] text-muted-foreground">{p.productUrl || `/product/${p.id}`}</p>
 								</div>
 								<div className="flex shrink-0 gap-1">
-									<button onClick={() => { setEditingProduct(p); setEditForm({ title: p.title, description: p.description, image: p.image, price: p.price, originalPrice: p.originalPrice, category: p.category || '', sku: p.sku || '', priceChangeReason: '' }); }}
+									<button onClick={() => { setEditingProduct(p); setEditForm({ title: p.title, description: p.description, image: p.image, price: p.price, originalPrice: p.originalPrice, category: p.category || '', sku: p.sku || '', priceChangeReason: '', variations: (() => { try { return JSON.parse(p.variations || '[]').join(', '); } catch { return ''; } })() }); }}
 										className="rounded-lg border border-border px-2 py-1 text-[11px] font-medium hover:bg-secondary">Edit</button>
 									<button onClick={() => toggleActive(p)}
 										className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${p.active ? 'border-emerald-200 text-emerald-700' : 'border-red-200 text-red-700'}`}>

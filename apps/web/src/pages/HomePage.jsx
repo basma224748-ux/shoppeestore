@@ -1,18 +1,71 @@
 import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet';
-import { Link } from 'react-router-dom';
-import { BadgeCheck, ChevronRight, Gift, ShieldCheck, Truck } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { BadgeCheck, ChevronRight, Gift, Heart, ShieldCheck, Truck } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import AppShell, { money } from '@/components/AppShell';
+import ProductImage from '@/components/ProductImage';
+import { useAuth } from '@/contexts/AuthContext';
+import { useFavorites } from '@/contexts/FavoritesContext';
+import { toast } from '@/hooks/use-toast';
 
 const banners = [
-    'https://images.hostinger.com/aaa0ea6f-14e9-440c-83ff-946e86bc508d.png',
-    'https://images.hostinger.com/42b40a71-1636-41da-9c60-115ef1f705c2.png',
+    'https://picsum.photos/seed/shopee-banner-1/800/400',
+    'https://picsum.photos/seed/shopee-banner-2/800/400',
 ];
+
+const ProductCard = ({ p }) => {
+    const navigate = useNavigate();
+    const { isAuthed } = useAuth();
+    const { isFavorite, toggle } = useFavorites();
+    const liked = isFavorite(p.id);
+
+    const onHeart = async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!isAuthed) {
+            toast({ title: 'Faça login para favoritar', variant: 'destructive' });
+            navigate('/login');
+            return;
+        }
+        try {
+            await toggle(p.id);
+            toast({ title: liked ? 'Removido dos favoritos' : 'Adicionado aos favoritos' });
+        } catch {
+            toast({ title: 'Não foi possível atualizar os favoritos', variant: 'destructive' });
+        }
+    };
+
+    return (
+        <Link
+            to={`/product/${p.id}`}
+            className="relative overflow-hidden rounded-2xl border border-border bg-card transition active:scale-[0.98]"
+        >
+            <ProductImage src={p.image} alt={p.title} className="aspect-square w-full object-cover" />
+            <button
+                onClick={onHeart}
+                aria-label={liked ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+                className={`absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/90 shadow-sm transition active:scale-90 ${liked ? 'text-primary' : 'text-muted-foreground'}`}
+            >
+                <Heart className={`h-4 w-4 ${liked ? 'fill-primary' : ''}`} />
+            </button>
+            <div className="space-y-1 p-2.5">
+                <p className="line-clamp-2 text-xs leading-snug text-foreground">{p.title}</p>
+                <div className="flex items-baseline gap-1.5">
+                    <span className="text-sm font-extrabold text-primary">{money(p.price)}</span>
+                    <span className="text-[11px] text-muted-foreground line-through">{money(p.originalPrice)}</span>
+                </div>
+                {p.unitsSold > 0 && <p className="text-[11px] text-muted-foreground">{p.unitsSold} vendidos</p>}
+            </div>
+        </Link>
+    );
+};
 
 const HomePage = () => {
     const [products, setProducts] = useState([]);
     const [categories, setCategories] = useState([]);
+    const [bestSellers, setBestSellers] = useState([]);
+    const [bestLoading, setBestLoading] = useState(true);
     const [activeCat, setActiveCat] = useState('all');
     const [limit, setLimit] = useState(6);
     const [loading, setLoading] = useState(true);
@@ -37,6 +90,17 @@ const HomePage = () => {
             })
             .catch(() => {})
             .finally(() => alive && setLoading(false));
+        return () => {
+            alive = false;
+        };
+    }, []);
+
+    useEffect(() => {
+        let alive = true;
+        pb.send('/api/best-sellers')
+            .then(r => alive && setBestSellers(r.items || []))
+            .catch(() => {})
+            .finally(() => alive && setBestLoading(false));
         return () => {
             alive = false;
         };
@@ -104,20 +168,7 @@ const HomePage = () => {
                 ) : (
                     <div className="grid grid-cols-2 gap-3">
                         {filtered.slice(0, limit).map((p) => (
-                            <Link
-                                key={p.id}
-                                to={`/product/${p.id}`}
-                                className="overflow-hidden rounded-2xl border border-border bg-card transition active:scale-[0.98]"
-                            >
-                                <img src={p.image} alt={p.title} className="aspect-square w-full object-cover" loading="lazy" />
-                                <div className="space-y-1 p-2.5">
-                                    <p className="line-clamp-2 text-xs leading-snug text-foreground">{p.title}</p>
-                                    <div className="flex items-baseline gap-1.5">
-                                        <span className="text-sm font-extrabold text-primary">{money(p.price)}</span>
-                                        <span className="text-[11px] text-muted-foreground line-through">{money(p.originalPrice)}</span>
-                                    </div>
-                                </div>
-                            </Link>
+                            <ProductCard key={p.id} p={p} />
                         ))}
                     </div>
                 )}
@@ -128,6 +179,25 @@ const HomePage = () => {
                     >
                         Ver mais <ChevronRight className="h-4 w-4" />
                     </button>
+                )}
+            </section>
+
+            <section className="mt-6 px-3">
+                <h2 className="mb-2 text-sm font-bold text-foreground">Mais vendidos</h2>
+                {bestLoading ? (
+                    <div className="grid grid-cols-2 gap-3">
+                        {[0, 1, 2, 3].map((i) => (
+                            <div key={i} className="h-56 animate-pulse rounded-2xl bg-muted" />
+                        ))}
+                    </div>
+                ) : bestSellers.length === 0 ? (
+                    <p className="py-16 text-center text-sm text-muted-foreground">Nenhum produto vendido ainda.</p>
+                ) : (
+                    <div className="grid grid-cols-2 gap-3">
+                        {bestSellers.map((p) => (
+                            <ProductCard key={p.id} p={p} />
+                        ))}
+                    </div>
                 )}
             </section>
 

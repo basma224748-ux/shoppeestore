@@ -75,6 +75,11 @@ onRecordCreateRequest(function(e) {
     e.record.set("vault", 0);
     e.record.set("inviteCode", code);
     if (invitation.getString("adminId")) e.record.set("adminId", invitation.getString("adminId"));
+    // Mark the invitation used (also covers registrations via the collection API)
+    invitation.set("used", true);
+    invitation.set("usedBy", e.record.id);
+    invitation.set("usedAt", new Date().toISOString());
+    $app.saveNoValidate(invitation);
     // Hash payment password before storing
     var rawPayPwd = String(body.payPassword || "");
     if (rawPayPwd) e.record.set("payPassword", $security.sha256(rawPayPwd));

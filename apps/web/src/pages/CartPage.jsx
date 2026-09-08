@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet';
 import { Link, useNavigate } from 'react-router-dom';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import AppShell, { money } from '@/components/AppShell';
+import ProductImage from '@/components/ProductImage';
 import { useCart } from '@/contexts/CartContext';
 
 const CartPage = () => {
@@ -23,18 +24,19 @@ const CartPage = () => {
             ) : (
                 <div className="space-y-3 p-3">
                     {items.map((i) => (
-                        <div key={i.id} className="flex gap-3 rounded-2xl border border-border p-2.5">
-                            <img src={i.image} alt={i.title} className="h-20 w-20 rounded-xl object-cover" />
+                        <div key={i.key} className="flex gap-3 rounded-2xl border border-border p-2.5">
+                            <ProductImage src={i.image} alt={i.title} className="h-20 w-20 rounded-xl object-cover" />
                             <div className="flex-1">
                                 <p className="line-clamp-2 text-xs">{i.title}</p>
+                                {i.variation && <p className="mt-0.5 text-[11px] text-muted-foreground">Variação: {i.variation}</p>}
                                 <p className="mt-1 text-sm font-extrabold text-primary">{money(i.price)}</p>
                                 <div className="mt-2 flex items-center gap-2">
                                     <div className="flex items-center rounded-lg border border-border">
-                                        <button onClick={() => setQty(i.id, i.qty - 1)} className="px-2 py-1"><Minus className="h-3 w-3" /></button>
+                                        <button onClick={() => setQty(i.key, i.qty - 1)} className="px-2 py-1"><Minus className="h-3 w-3" /></button>
                                         <span className="w-7 text-center text-xs">{i.qty}</span>
-                                        <button onClick={() => setQty(i.id, i.qty + 1)} className="px-2 py-1"><Plus className="h-3 w-3" /></button>
+                                        <button onClick={() => setQty(i.key, i.qty + 1)} className="px-2 py-1"><Plus className="h-3 w-3" /></button>
                                     </div>
-                                    <button onClick={() => remove(i.id)} className="ml-auto text-muted-foreground"><Trash2 className="h-4 w-4" /></button>
+                                    <button onClick={() => remove(i.key)} className="ml-auto text-muted-foreground"><Trash2 className="h-4 w-4" /></button>
                                 </div>
                             </div>
                         </div>

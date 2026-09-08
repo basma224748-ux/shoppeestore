@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-	LayoutDashboard, Users, Package, ShoppingCart, Archive, Landmark,
-	WalletCards, Ticket, UserCog, MessageSquare, ShieldCheck, History,
+	LayoutDashboard, Users, Package, FolderTree, ShoppingCart, Archive, Landmark,
+	ArrowDownToLine, WalletCards, Ticket, UserCog, MessageSquare, ShieldCheck, History,
 	FileText, BarChart3, Settings, LogOut, Menu, X, Bell, ChevronRight, Store,
+	KeyRound,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ShopeeLogo from '@/components/ShopeeLogo';
@@ -14,15 +15,18 @@ const NAV_ITEMS = [
 	{ label: 'Clients', to: '/clients', icon: Users },
 	{ label: 'Products', to: '/products', icon: Package },
 	{ label: 'Product Manager', to: '/product-manager', icon: Package },
+	{ label: 'Categories', to: '/categories', icon: FolderTree },
 	{ label: 'Purchases', to: '/purchases', icon: ShoppingCart },
 	{ label: 'Repurchases', to: '/repurchases', icon: Archive },
 	{ label: 'Withdrawals', to: '/withdrawals', icon: Landmark },
+	{ label: 'Deposits', to: '/deposits', icon: ArrowDownToLine },
 	{ label: 'Balance', to: '/balance', icon: WalletCards },
 	{ label: 'Points', to: '/points', icon: Ticket },
 ];
 
 const ADMIN_ONLY_ITEMS = [
 	{ label: 'Admin Management', to: '/admin-management', icon: UserCog },
+	{ label: 'Invitation Codes', to: '/invitation-codes', icon: KeyRound },
 	{ label: 'Customer Care', to: '/customer-care', icon: MessageSquare },
 	{ label: 'Login Requests', to: '/login-requests', icon: ShieldCheck },
 ];

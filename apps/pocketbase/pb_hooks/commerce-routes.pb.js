@@ -253,6 +253,8 @@ routerAdd("POST", "/api/commerce/repurchase-request", function(e) {
 routerAdd("POST", "/api/commerce/checkout", function(e) {
     if (!e.auth) throw new UnauthorizedError("Authentication required");
     var body = e.requestInfo().body;
+    var setting = null;
+    try { setting = $app.findFirstRecordByData("store_settings", "storeName", "Shopee"); } catch(ex) { /* noop */ }
     var items = Array.isArray(body.items) ? body.items : [];
     if (items.length === 0 || items.length > 50) throw new BadRequestError("Invalid checkout items");
     var normalized = items.map(function(item) {
@@ -261,7 +263,7 @@ routerAdd("POST", "/api/commerce/checkout", function(e) {
         if (!pid || !Number.isInteger(qty) || qty < 1 || qty > 99) throw new BadRequestError("Invalid item");
         var product = $app.findRecordById("products", pid);
         if (!product.getBool("active")) throw new BadRequestError("Product unavailable");
-        return { product: product, qty: qty, dbPrice: product.getFloat("price") };
+        return { product: product, qty: qty, dbPrice: product.getFloat("price"), variation: String(item.variation || "") };
     });
     var seen = {};
     var total = 0;
@@ -280,7 +282,8 @@ routerAdd("POST", "/api/commerce/checkout", function(e) {
             var createdOrders = [];
             try {
                 for (var i = 0; i < normalized.length; i++) {
-                    var pkey = e.auth.id + "_" + normalized[i].product.id;
+                    var variation = normalized[i].variation;
+                    var pkey = e.auth.id + "_" + normalized[i].product.id + (variation ? "_" + variation : "");
                     var dup = null;
                     try { dup = txApp.findFirstRecordByData("orders", "purchaseKey", pkey); } catch(ex) { /* noop */ }
                     if (dup) throw new BadRequestError("Product already purchased");
@@ -289,6 +292,7 @@ routerAdd("POST", "/api/commerce/checkout", function(e) {
                     order.set("titleSnapshot", normalized[i].product.getString("title"));
                     order.set("imageSnapshot", normalized[i].product.getString("image"));
                     order.set("qty", normalized[i].qty); order.set("total", normalized[i].dbPrice * normalized[i].qty);
+                    order.set("variation", variation);
                     order.set("status", "pending"); order.set("purchaseKey", pkey); order.set("transactionId", txId);
                     txApp.saveNoValidate(order); createdOrders.push(order);
                 }
@@ -298,6 +302,20 @@ routerAdd("POST", "/api/commerce/checkout", function(e) {
                 tx.set("previousValue", prevBal); tx.set("newValue", prevBal - total);
                 tx.set("status", "complete"); tx.set("transactionId", txId);
                 txApp.saveNoValidate(tx);
+
+                // Automatic points: +1 point per R$N spent (purchasePointsStep)
+                var step = setting ? Number(setting.getFloat("purchasePointsStep")) || 10 : 10;
+                var earned = step > 0 ? Math.floor(total / step) : 0;
+                if (earned > 0) {
+                    var prevPts = Number(user.getFloat("points")) || 0;
+                    var newPts = prevPts + earned;
+                    user.set("points", newPts); txApp.saveNoValidate(user);
+                    var ptx = new Record(txApp.findCollectionByNameOrId("transactions"));
+                    ptx.set("owner", e.auth.id); ptx.set("type", "points_increase");
+                    ptx.set("amount", earned); ptx.set("previousValue", prevPts); ptx.set("newValue", newPts);
+                    ptx.set("reason", "Pontos por compra"); ptx.set("status", "complete"); ptx.set("transactionId", $security.randomString(32));
+                    txApp.saveNoValidate(ptx);
+                }
             } catch(innerErr) {
                 for (var j = 0; j < createdOrders.length; j++) {
                     try { txApp.delete(createdOrders[j]); } catch(ex) { /* ignore */ }
@@ -312,9 +330,56 @@ routerAdd("POST", "/api/commerce/checkout", function(e) {
     return e.json(200, result);
 });
 
+// ─── Customer: Redeem points into balance (no admin action) ───
+routerAdd("POST", "/api/points/redeem", function(e) {
+    if (!e.auth) throw new UnauthorizedError("Authentication required");
+    var body = e.requestInfo().body;
+    var points = Number(body.points);
+    if (!Number.isFinite(points) || !Number.isInteger(points) || points <= 0) throw new BadRequestError("Invalid points");
+    var setting = null;
+    try { setting = $app.findFirstRecordByData("store_settings", "storeName", "Shopee"); } catch(ex) { /* noop */ }
+    var rate = setting ? Number(setting.getFloat("pointsPerReais")) || 1 : 1;
+    var result = null;
+    $app.runInTransaction(function(txApp) {
+        var user = txApp.findRecordById("users", e.auth.id);
+        var prevPts = Number(user.getFloat("points")) || 0;
+        if (prevPts < points) throw new BadRequestError("Insufficient points");
+        var prevBal = user.getFloat("balance") || 0;
+        var reais = Math.round(points * rate * 100) / 100;
+        var nextPts = prevPts - points;
+        var nextBal = prevBal + reais;
+        user.set("points", nextPts); user.set("balance", nextBal); user.set("vault", nextBal);
+        txApp.saveNoValidate(user);
+        var ptsTxId = $security.randomString(32);
+        var balTxId = $security.randomString(32);
+        var tx = new Record(txApp.findCollectionByNameOrId("transactions"));
+        tx.set("owner", e.auth.id); tx.set("type", "points_decrease");
+        tx.set("amount", points); tx.set("previousValue", prevPts); tx.set("newValue", nextPts);
+        tx.set("reason", "Resgate de pontos"); tx.set("status", "complete"); tx.set("transactionId", ptsTxId);
+        txApp.saveNoValidate(tx);
+        var btx = new Record(txApp.findCollectionByNameOrId("transactions"));
+        btx.set("owner", e.auth.id); btx.set("type", "balance_increase");
+        btx.set("amount", reais); btx.set("previousValue", prevBal); btx.set("newValue", nextBal);
+        btx.set("reason", "Resgate de pontos"); btx.set("status", "complete"); btx.set("transactionId", balTxId);
+        txApp.saveNoValidate(btx);
+        result = { points: nextPts, balance: nextBal, redeemedReais: reais, rate: rate, pointsTransactionId: ptsTxId, balanceTransactionId: balTxId };
+    });
+    return e.json(200, result);
+});
+
 // ─── Public: List products (bypasses broken collection listRule) ───
 routerAdd("GET", "/api/products", function(e) {
     var products = $app.findRecordsByFilter("products", "active = true", "-created", 100);
+    var sold = {};
+    try {
+        var orders = $app.findRecordsByFilter("orders", "", "", 10000);
+        orders.forEach(function(o) {
+            var pid = o.getString("product");
+            if (!pid) return;
+            var qty = Number(o.get("qty")) || 0;
+            sold[pid] = (sold[pid] || 0) + (qty > 0 ? qty : 1);
+        });
+    } catch(ex) { /* noop */ }
     var categories = [];
     try { categories = $app.findRecordsByFilter("categories", "", "name", 50); } catch(ex) { /* noop */ }
     var catMap = {};
@@ -325,9 +390,66 @@ routerAdd("GET", "/api/products", function(e) {
             id: p.id, title: p.getString("title"), description: p.getString("description"),
             price: p.getFloat("price"), originalPrice: p.getFloat("originalPrice"),
             image: p.getString("image"), category: cat, active: p.getBool("active"),
-            created: p.getString("created"),
+            created: p.getString("created"), unitsSold: sold[p.id] || 0,
         };
     });
+    return e.json(200, { items: result, totalItems: result.length });
+});
+
+// ─── Customer: Favorites (like / wishlist) ───
+routerAdd("GET", "/api/favorites", function(e) {
+    if (!e.auth) throw new UnauthorizedError("Authentication required");
+    var favs = $app.findRecordsByFilter("favorites", "owner = {:uid}", "-created", 10000, 0, { uid: e.auth.id });
+    return e.json(200, { items: favs.map(function(f) { return f.getString("product"); }), totalItems: favs.length });
+});
+
+routerAdd("POST", "/api/favorites/toggle", function(e) {
+    if (!e.auth) throw new UnauthorizedError("Authentication required");
+    var body = e.requestInfo().body;
+    var pid = String(body.productId || "");
+    if (!pid) throw new BadRequestError("Product ID required");
+    $app.findRecordById("products", pid);
+    var existing = null;
+    try { existing = $app.findFirstRecordByFilter("favorites", "owner = {:uid} && product = {:pid}", { uid: e.auth.id, pid: pid }); } catch(ex) { /* noop */ }
+    if (existing) {
+        $app.delete(existing);
+        return e.json(200, { liked: false, productId: pid });
+    }
+    var fav = new Record($app.findCollectionByNameOrId("favorites"));
+    fav.set("owner", e.auth.id);
+    fav.set("product", pid);
+    $app.saveNoValidate(fav);
+    return e.json(200, { liked: true, productId: pid });
+});
+
+// ─── Public: Best sellers (ranked by units sold) ───
+routerAdd("GET", "/api/best-sellers", function(e) {
+    var orders = $app.findRecordsByFilter("orders", "", "", 10000);
+    var sold = {};
+    orders.forEach(function(o) {
+        var pid = o.getString("product");
+        if (!pid) return;
+        var qty = Number(o.get("qty")) || 0;
+        sold[pid] = (sold[pid] || 0) + (qty > 0 ? qty : 1);
+    });
+    var products = $app.findRecordsByFilter("products", "active = true", "-created", 100);
+    var categories = [];
+    try { categories = $app.findRecordsByFilter("categories", "", "name", 50); } catch(ex) { /* noop */ }
+    var catMap = {};
+    categories.forEach(function(c) { catMap[c.id] = { id: c.id, name: c.getString("name"), icon: c.getString("icon") }; });
+    var result = products
+        .filter(function(p) { return (sold[p.id] || 0) > 0; })
+        .map(function(p) {
+            var cat = catMap[p.getString("category")] || null;
+            return {
+                id: p.id, title: p.getString("title"), description: p.getString("description"),
+                price: p.getFloat("price"), originalPrice: p.getFloat("originalPrice"),
+                image: p.getString("image"), category: cat, active: p.getBool("active"),
+                created: p.getString("created"), unitsSold: sold[p.id] || 0,
+            };
+        })
+        .sort(function(a, b) { return b.unitsSold - a.unitsSold; })
+        .slice(0, 6);
     return e.json(200, { items: result, totalItems: result.length });
 });
 
@@ -341,6 +463,9 @@ routerAdd("GET", "/api/store/status", function(e) {
         minimumWithdrawal: setting ? Number(setting.getFloat("minimumWithdrawal")) || 0 : 0,
         maximumWithdrawal: setting ? Number(setting.getFloat("maximumWithdrawal")) || 0 : 0,
         supportLink: setting ? String(setting.getString("supportLink") || "") : "",
+        depositPixKey: setting ? String(setting.getString("depositPixKey") || "") : "",
+        pointsPerReais: setting ? Number(setting.getFloat("pointsPerReais")) || 1 : 1,
+        purchasePointsStep: setting ? Number(setting.getFloat("purchasePointsStep")) || 10 : 10,
     };
     if (e.auth && !e.auth.getBool("isAdmin")) {
         var userEnabled = e.auth.get("withdrawalsEnabled");
@@ -482,9 +607,16 @@ routerAdd("GET", "/api/admin/settings", function(e) {
         minimumWithdrawal: Number(setting.getFloat("minimumWithdrawal")) || 0,
         maximumWithdrawal: Number(setting.getFloat("maximumWithdrawal")) || 0,
         defaultPoints: Number(setting.getFloat("defaultPoints")) || 10,
+        pointsPerReais: Number(setting.getFloat("pointsPerReais")) || 1,
+        purchasePointsStep: Number(setting.getFloat("purchasePointsStep")) || 10,
+        referralBonusPoints: Number(setting.getFloat("referralBonusPoints")) || 20,
         registrationEnabled: setting.getBool("registrationEnabled"),
         maintenanceMode: setting.getBool("maintenanceMode"),
         customerCareMessage: String(setting.getString("customerCareMessage") || ""),
+        depositPixKey: String(setting.getString("depositPixKey") || ""),
+        pixAutoConfirm: setting.getBool("pixAutoConfirm"),
+        pixWebhookConfigured: !!($os.getenv("PIX_WEBHOOK_SECRET") || ""),
+        pixAsaasConfigured: !!($os.getenv("PIX_ASAAS_API_KEY") || ""),
     });
 });
 
@@ -499,11 +631,16 @@ routerAdd("POST", "/api/admin/settings", function(e) {
     if (body.hasOwnProperty("minimumWithdrawal")) setting.set("minimumWithdrawal", Number(body.minimumWithdrawal) || 0);
     if (body.hasOwnProperty("maximumWithdrawal")) setting.set("maximumWithdrawal", Number(body.maximumWithdrawal) || 0);
     if (body.hasOwnProperty("defaultPoints")) setting.set("defaultPoints", Number(body.defaultPoints) || 10);
+    if (body.hasOwnProperty("pointsPerReais")) setting.set("pointsPerReais", Number(body.pointsPerReais) > 0 ? Number(body.pointsPerReais) : 1);
+    if (body.hasOwnProperty("purchasePointsStep")) setting.set("purchasePointsStep", Number(body.purchasePointsStep) > 0 ? Number(body.purchasePointsStep) : 10);
+    if (body.hasOwnProperty("referralBonusPoints")) setting.set("referralBonusPoints", Number(body.referralBonusPoints) > 0 ? Number(body.referralBonusPoints) : 20);
     if (body.hasOwnProperty("registrationEnabled")) setting.set("registrationEnabled", Boolean(body.registrationEnabled));
     if (body.hasOwnProperty("maintenanceMode")) setting.set("maintenanceMode", Boolean(body.maintenanceMode));
     if (body.hasOwnProperty("customerCareMessage")) setting.set("customerCareMessage", String(body.customerCareMessage || ""));
     if (body.hasOwnProperty("supportLink")) setting.set("supportLink", String(body.supportLink || ""));
     if (body.hasOwnProperty("walletEnabled")) setting.set("walletEnabled", Boolean(body.walletEnabled));
+    if (body.hasOwnProperty("depositPixKey")) setting.set("depositPixKey", String(body.depositPixKey || "").trim());
+    if (body.hasOwnProperty("pixAutoConfirm")) setting.set("pixAutoConfirm", Boolean(body.pixAutoConfirm));
     $app.save(setting);
     return e.json(200, { message: "Settings updated" });
 });
@@ -672,19 +809,310 @@ routerAdd("POST", "/api/admin/withdrawals/reject", function(e) {
     return e.json(200, { id: withdrawal.id, status: "rejected" });
 });
 
+// ─── Customer: Submit deposit request (bank account / PIX in Brazil) ───
+routerAdd("POST", "/api/deposit", function(e) {
+    if (!e.auth) throw new UnauthorizedError("Authentication required");
+    if (e.auth.getBool("isAdmin")) throw new ForbiddenError("Admins cannot deposit");
+    var body = e.requestInfo().body;
+    var amount = Number(body.amount);
+    var method = String(body.method || "PIX").trim();
+    var pixKey = String(body.pixKey || "").trim();
+    if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestError("Invalid amount");
+    if (amount > 100000) throw new BadRequestError("Amount above maximum");
+    var setting = null;
+    try { setting = $app.findFirstRecordByData("store_settings", "storeName", "Shopee"); } catch(ex) { /* noop */ }
+    if (setting && setting.getBool("maintenanceMode")) throw new BadRequestError("System is under maintenance.");
+    var deposit = new Record($app.findCollectionByNameOrId("deposits"));
+    deposit.set("owner", e.auth.id);
+    deposit.set("amount", amount);
+    deposit.set("method", method);
+    deposit.set("pixKey", pixKey);
+    deposit.set("status", "pending");
+    deposit.set("rejectionReason", "");
+    $app.saveNoValidate(deposit);
+
+    // If Asaas is configured (PIX_ASAAS_API_KEY + PIX_ASAAS_BASE_URL), create a
+    // real PIX charge so the webhook can match exactly by payment id.
+    var paymentId = "";
+    var pixQrCode = "";
+    var pixCopyPaste = "";
+    var asaasKey = $os.getenv("PIX_ASAAS_API_KEY") || "";
+    var asaasBase = $os.getenv("PIX_ASAAS_BASE_URL") || "";
+    if (asaasKey && asaasBase) {
+        try {
+            // Find or create the Asaas customer keyed by our user id.
+            var customerId = "";
+            var search = $http.send({
+                url: asaasBase + "/customers?externalReference=" + encodeURIComponent("shopee_" + e.auth.id) + "&limit=1",
+                method: "GET",
+                headers: { "access_token": asaasKey },
+            });
+            if (search.statusCode === 200 && search.json && search.json.data && search.json.data.length > 0) {
+                customerId = search.json.data[0].id;
+            } else {
+                var created = $http.send({
+                    url: asaasBase + "/customers",
+                    method: "POST",
+                    headers: { "access_token": asaasKey, "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        name: (e.auth.getString("username") || "Cliente").slice(0, 70),
+                        email: e.auth.getString("email") || "",
+                        externalReference: "shopee_" + e.auth.id,
+                    }),
+                });
+                if (created.statusCode === 200 && created.json && created.json.id) customerId = created.json.id;
+            }
+            if (customerId) {
+                var due = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+                var charge = $http.send({
+                    url: asaasBase + "/payments",
+                    method: "POST",
+                    headers: { "access_token": asaasKey, "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        customer: customerId,
+                        billingType: "PIX",
+                        value: amount,
+                        dueDate: due,
+                        description: "Depósito Shopee " + deposit.id,
+                        externalReference: deposit.id,
+                    }),
+                });
+                if (charge.statusCode === 200 && charge.json && charge.json.id) {
+                    paymentId = charge.json.id;
+                    pixCopyPaste = String(charge.json.pixQrCode && charge.json.pixQrCode.payload || charge.json.pixCopyPaste || "");
+                    pixQrCode = String(charge.json.pixQrCode && charge.json.pixQrCode.encodedImage || "");
+                    deposit.set("paymentId", paymentId);
+                    deposit.set("pixQrCode", pixQrCode);
+                    deposit.set("pixCopyPaste", pixCopyPaste);
+                    $app.saveNoValidate(deposit);
+                }
+            }
+        } catch(ex) {
+            console.error("Asaas charge creation failed:", String(ex));
+        }
+    }
+    return e.json(200, { id: deposit.id, amount: amount, status: "pending", paymentId: paymentId, pixQrCode: pixQrCode, pixCopyPaste: pixCopyPaste });
+});
+
+// ─── Admin: List deposits (bypasses broken collection listRule) ───
+routerAdd("GET", "/api/admin/deposits", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var isAdmin = e.auth.getString("role") === "MAIN_ADMIN";
+    var deposits;
+    if (isAdmin) {
+        deposits = $app.findRecordsByFilter("deposits", "", "-created", 10000);
+    } else {
+        var customers = $app.findRecordsByFilter("users", "adminId = {:aid}", "", 10000, 0, { aid: e.auth.id });
+        var uids = customers.map(function(c) { return c.id; });
+        if (uids.length === 0) return e.json(200, { items: [] });
+        deposits = $app.findRecordsByFilter("deposits", "owner IN {:uids}", "-created", 10000, 0, { uids: uids });
+    }
+    var items = deposits.map(function(d) {
+        return { id: d.id, owner: d.getString("owner"), amount: d.getFloat("amount"),
+            method: d.getString("method"), pixKey: d.getString("pixKey"),
+            status: d.getString("status"), rejectionReason: d.getString("rejectionReason"),
+            adminId: d.getString("adminId"), processedAt: d.getString("processedAt"),
+            paymentId: d.getString("paymentId"),
+            created: d.getString("created") };
+    });
+    return e.json(200, { items: items, totalItems: items.length });
+});
+
+// ─── Admin: Approve deposit → credit balance transactionally ───
+routerAdd("POST", "/api/admin/deposits/approve", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var body = e.requestInfo().body;
+    var depositId = String(body.depositId || "");
+    if (!depositId) throw new BadRequestError("Deposit ID required");
+    var deposit = $app.findRecordById("deposits", depositId);
+    if (deposit.getString("status") !== "pending") throw new BadRequestError("Deposit is not pending");
+    var ownerId = deposit.getString("owner");
+    var owner = $app.findRecordById("users", ownerId);
+    if (e.auth.getString("role") !== "MAIN_ADMIN" && owner.getString("adminId") !== e.auth.id) {
+        throw new ForbiddenError("Customer is outside your assignment");
+    }
+    var amount = deposit.getFloat("amount") || 0;
+    var result = null;
+    $app.runInTransaction(function(txApp) {
+        var freshOwner = txApp.findRecordById("users", ownerId);
+        var prevBal = freshOwner.getFloat("balance") || 0;
+        var nextBal = prevBal + amount;
+        freshOwner.set("balance", nextBal);
+        freshOwner.set("vault", nextBal);
+        txApp.saveNoValidate(freshOwner);
+        var freshDeposit = txApp.findRecordById("deposits", depositId);
+        freshDeposit.set("status", "approved");
+        freshDeposit.set("adminId", e.auth.id);
+        freshDeposit.set("processedAt", new Date().toISOString());
+        txApp.saveNoValidate(freshDeposit);
+        var tx = new Record(txApp.findCollectionByNameOrId("transactions"));
+        tx.set("owner", ownerId);
+        tx.set("type", "deposit");
+        tx.set("amount", amount);
+        tx.set("previousValue", prevBal);
+        tx.set("newValue", nextBal);
+        tx.set("reason", "Depósito aprovado");
+        tx.set("status", "complete");
+        tx.set("transactionId", $security.randomString(32));
+        txApp.saveNoValidate(tx);
+        result = { id: depositId, balance: nextBal, amount: amount };
+    });
+    return e.json(200, result);
+});
+
+// ─── Admin: Reject deposit (no balance change — nothing was credited yet) ───
+routerAdd("POST", "/api/admin/deposits/reject", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var body = e.requestInfo().body;
+    var depositId = String(body.depositId || "");
+    var reason = String(body.reason || "").trim();
+    if (!depositId) throw new BadRequestError("Deposit ID required");
+    if (!reason) throw new BadRequestError("Rejection reason required");
+    var deposit = $app.findRecordById("deposits", depositId);
+    if (deposit.getString("status") !== "pending") throw new BadRequestError("Deposit is not pending");
+    var ownerId = deposit.getString("owner");
+    var owner = $app.findRecordById("users", ownerId);
+    if (e.auth.getString("role") !== "MAIN_ADMIN" && owner.getString("adminId") !== e.auth.id) {
+        throw new ForbiddenError("Customer is outside your assignment");
+    }
+    deposit.set("status", "rejected");
+    deposit.set("rejectionReason", reason);
+    deposit.set("adminId", e.auth.id);
+    deposit.set("processedAt", new Date().toISOString());
+    $app.saveNoValidate(deposit);
+    return e.json(200, { id: deposit.id, status: "rejected" });
+});
+
+// ─── PIX webhook: auto-confirm deposits (Asaas / Mercado Pago style) ───
+routerAdd("POST", "/api/pix/webhook", function(e) {
+    var body = e.requestInfo().body || {};
+
+    // Canonical JSON (recursively sorted keys). PocketBase does not reliably
+    // expose the raw request body for JSON payloads (map key order varies), so
+    // HMAC verification is done over this deterministic canonical form.
+    function canonicalize(v) {
+        if (Array.isArray(v)) return "[" + v.map(canonicalize).join(",") + "]";
+        if (v && typeof v === "object") {
+            var keys = Object.keys(v).sort();
+            var parts = [];
+            for (var i = 0; i < keys.length; i++) {
+                parts.push(JSON.stringify(keys[i]) + ":" + canonicalize(v[keys[i]]));
+            }
+            return "{" + parts.join(",") + "}";
+        }
+        return JSON.stringify(v);
+    }
+    var canonical = canonicalize(body);
+
+    // Signature verification: set PIX_WEBHOOK_SECRET env var to enforce.
+    // Accepted: ?token=... query param, x-webhook-token header, the Asaas
+    // auth token header (asaas-access-token), or x-asaas-signature /
+    // x-hub-signature as HMAC-SHA256 hex of the canonical JSON.
+    var secret = $os.getenv("PIX_WEBHOOK_SECRET") || "";
+    if (secret) {
+        var headers = e.requestInfo().headers || {};
+        var q = e.requestInfo().query || {};
+        var pick = function(name) {
+            return String(headers[name] || headers[name.toLowerCase()] || headers[name.charAt(0).toUpperCase() + name.slice(1)] || headers[name.replace(/-/g, "_")] || "");
+        };
+        var ok = String(q.token || "") === secret || pick("x-webhook-token") === secret || pick("asaas-access-token") === secret;
+        if (!ok) {
+            var hmacHeader = pick("x-asaas-signature") || pick("x-hub-signature");
+            if (hmacHeader) {
+                var expected = $security.hs256(canonical, secret);
+                if (hmacHeader.toLowerCase() === String(expected).toLowerCase()) ok = true;
+            }
+        }
+        if (!ok) throw new UnauthorizedError("Invalid webhook signature");
+    }
+
+    var setting = null;
+    try { setting = $app.findFirstRecordByData("store_settings", "storeName", "Shopee"); } catch(ex) { /* noop */ }
+    if (!setting || !setting.getBool("pixAutoConfirm")) {
+        return e.json(200, { accepted: false, reason: "pixAutoConfirm disabled — manual approval in use" });
+    }
+
+    // Asaas payload: { event, payment: { id, value?, status?, description? } }
+    // Real Asaas events carry only payment.id — the value comes from the
+    // stored deposit, never from the webhook. Mercado Pago sends { type:
+    // 'payment', data: { id } } — needs a relay that fetches the payment and
+    // forwards an Asaas-style payload (see README "Production webhook").
+    var payment = body.payment || body.data || body;
+    var status = String(payment.status || body.event || "").toUpperCase();
+    var isPaid = status.indexOf("CONFIRMED") >= 0 || status.indexOf("RECEIVED") >= 0 || status.indexOf("PAID") >= 0 || status.indexOf("APPROVED") >= 0;
+    if (!isPaid) return e.json(200, { accepted: true, status: "not-a-payment-confirmation" });
+
+    // Match a pending deposit. Preferred: exact match on the Asaas payment id
+    // stored on the deposit. Fallback: amount (+ optional reference), for the
+    // static PIX key flow where no charge exists.
+    var pending = $app.findRecordsByFilter("deposits", "status = 'pending'", "created", 10000);
+    var paymentId = String(payment.id || "");
+    var candidates = [];
+    if (paymentId) {
+        candidates = pending.filter(function(d) { return d.getString("paymentId") === paymentId; });
+    }
+    if (candidates.length !== 1) {
+        var value = Number(payment.value !== undefined ? payment.value : payment.amount);
+        if (!Number.isFinite(value) || value <= 0) return e.json(400, { error: "Missing payment value" });
+        var ref = String(payment.description || payment.reference || "");
+        candidates = pending.filter(function(d) {
+            if (Math.abs(d.getFloat("amount") - value) > 0.001) return false;
+            if (ref && ref.indexOf(d.id) < 0) return false;
+            return true;
+        });
+    }
+    if (candidates.length !== 1) {
+        return e.json(200, { accepted: true, status: "no-unique-match", candidates: candidates.length });
+    }
+    var deposit = candidates[0];
+    var ownerId = deposit.getString("owner");
+    // Ground truth is the deposit/charge amount, never the webhook-provided value.
+    var creditAmount = deposit.getFloat("amount") || value;
+
+    var result = null;
+    $app.runInTransaction(function(txApp) {
+        var freshDeposit = txApp.findRecordById("deposits", deposit.id);
+        if (freshDeposit.getString("status") !== "pending") throw new BadRequestError("Deposit is not pending");
+        var freshOwner = txApp.findRecordById("users", ownerId);
+        var prevBal = freshOwner.getFloat("balance") || 0;
+        var nextBal = prevBal + creditAmount;
+        freshOwner.set("balance", nextBal);
+        freshOwner.set("vault", nextBal);
+        txApp.saveNoValidate(freshOwner);
+        freshDeposit.set("status", "approved");
+        freshDeposit.set("adminId", "webhook");
+        freshDeposit.set("processedAt", new Date().toISOString());
+        txApp.saveNoValidate(freshDeposit);
+        var tx = new Record(txApp.findCollectionByNameOrId("transactions"));
+        tx.set("owner", ownerId);
+        tx.set("type", "deposit");
+        tx.set("amount", creditAmount);
+        tx.set("previousValue", prevBal);
+        tx.set("newValue", nextBal);
+        tx.set("reason", "Depósito confirmado (PIX)");
+        tx.set("status", "complete");
+        tx.set("transactionId", $security.randomString(32));
+        txApp.saveNoValidate(tx);
+        result = { id: deposit.id, balance: nextBal, amount: creditAmount };
+    });
+    return e.json(200, { accepted: true, status: "credited", deposit: result });
+});
+
 // ─── Admin: Create invitation (bypasses broken collection createRule) ───
 routerAdd("POST", "/api/admin/invitations", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
     var body = e.requestInfo().body;
     var code = String(body.code || "").trim();
     if (!code) code = "INV" + $security.randomStringWithAlphabet(8, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789");
+    var days = Number(body.expiresInDays);
+    if (!Number.isFinite(days) || days <= 0 || days > 365) days = 30;
     var inv = new Record($app.findCollectionByNameOrId("invitations"));
     inv.set("code", code);
     inv.set("used", false);
     inv.set("adminId", e.auth.id);
-    inv.set("expiresAt", new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString());
+    inv.set("expiresAt", new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString());
     $app.saveNoValidate(inv);
-    return e.json(200, { id: inv.id, code: code });
+    return e.json(200, { id: inv.id, code: code, expiresAt: inv.getString("expiresAt") });
 });
 
 // ─── Admin: Delete invitation (bypasses broken collection deleteRule) ───
@@ -702,10 +1130,18 @@ routerAdd("POST", "/api/admin/invitations/delete", function(e) {
 routerAdd("GET", "/api/admin/invitations", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
     var invs = $app.findRecordsByFilter("invitations", "", "-created", 10000);
+    var userMap = {};
+    try {
+        var users = $app.findRecordsByFilter("users", "", "", 10000);
+        users.forEach(function(u) { userMap[u.id] = u.getString("username") || u.getString("email"); });
+    } catch(ex) { /* noop */ }
     var items = invs.map(function(i) {
+        var usedBy = i.getString("usedBy");
         return { id: i.id, code: i.getString("code"), used: i.getBool("used"),
             adminId: i.getString("adminId"), expiresAt: i.getString("expiresAt"),
-            created: i.getString("created") };
+            created: i.getString("created"), usedBy: usedBy,
+            usedByUsername: usedBy ? (userMap[usedBy] || "") : "",
+            usedAt: i.getString("usedAt") };
     });
     return e.json(200, { items: items, totalItems: items.length });
 });
@@ -733,7 +1169,17 @@ routerAdd("POST", "/api/register", function(e) {
     if (existing) throw new BadRequestError("Este nome de usuario ja esta em uso.");
     var invitation = null;
     try { invitation = $app.findFirstRecordByData("invitations", "code", inviteCode); } catch(ex) { /* noop */ }
-    if (!invitation || invitation.getBool("used")) throw new BadRequestError("Invalid invitation code");
+    if (!invitation) throw new BadRequestError("Invalid invitation code");
+    var invUsed = invitation.getBool("used");
+    var referrer = null;
+    if (invUsed) {
+        // Shared-code referral: a prior customer holds this code and invited this signup.
+        try {
+            var refs = $app.findRecordsByFilter("users", "inviteCode = {:code} && isAdmin = false", "created", 1, 0, { code: inviteCode });
+            referrer = refs.length ? refs[0] : null;
+        } catch(ex) { referrer = null; }
+        if (!referrer) throw new BadRequestError("Invalid invitation code");
+    }
     var invExpires = invitation.getString("expiresAt");
     if (invExpires && Date.parse(invExpires) <= Date.now()) throw new BadRequestError("Invitation code has expired");
     var defaultPoints = setting ? Number(setting.getFloat("defaultPoints")) || 10 : 10;
@@ -753,8 +1199,28 @@ routerAdd("POST", "/api/register", function(e) {
     if (payPassword) user.set("payPassword", $security.sha256(payPassword));
     if (invitation.getString("adminId")) user.set("adminId", invitation.getString("adminId"));
     $app.saveNoValidate(user);
-    invitation.set("used", true);
-    $app.saveNoValidate(invitation);
+    if (!invUsed) {
+        invitation.set("used", true);
+        invitation.set("usedBy", user.id);
+        invitation.set("usedAt", new Date().toISOString());
+        $app.saveNoValidate(invitation);
+    }
+
+    // Referral bonus: reward the customer who shared this invite code.
+    var refBonus = setting ? Number(setting.getFloat("referralBonusPoints")) || 20 : 20;
+    if (refBonus > 0 && referrer) {
+        try {
+            var prevPts = Number(referrer.getFloat("points")) || 0;
+            var newPts = prevPts + refBonus;
+            referrer.set("points", newPts);
+            $app.saveNoValidate(referrer);
+            var rtx = new Record($app.findCollectionByNameOrId("transactions"));
+            rtx.set("owner", referrer.id); rtx.set("type", "points_increase");
+            rtx.set("amount", refBonus); rtx.set("previousValue", prevPts); rtx.set("newValue", newPts);
+            rtx.set("reason", "Bônus por indicação (novo cadastro)"); rtx.set("status", "complete"); rtx.set("transactionId", $security.randomString(32));
+            $app.saveNoValidate(rtx);
+        } catch(ex) { console.error("Referral points failed:", String(ex)); }
+    }
     $apis.recordAuthResponse(e, user, "password");
 });
 

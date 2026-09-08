@@ -7,12 +7,15 @@ import DashboardPage from '@/pages/DashboardPage';
 import ClientsPage from '@/pages/ClientsPage';
 import ProductsPage from '@/pages/ProductsPage';
 import ProductManagerPage from '@/pages/ProductManagerPage';
+import CategoriesPage from '@/pages/CategoriesPage';
 import PurchasesPage from '@/pages/PurchasesPage';
 import RepurchasesPage from '@/pages/RepurchasesPage';
 import WithdrawalsPage from '@/pages/WithdrawalsPage';
+import DepositsPage from '@/pages/DepositsPage';
 import BalancePage from '@/pages/BalancePage';
 import PointsPage from '@/pages/PointsPage';
 import AdminManagementPage from '@/pages/AdminManagementPage';
+import InvitationCodesPage from '@/pages/InvitationCodesPage';
 import CustomerCarePage from '@/pages/CustomerCarePage';
 import LoginRequestsPage from '@/pages/LoginRequestsPage';
 import TransactionsPage from '@/pages/TransactionsPage';
@@ -31,12 +34,15 @@ function App() {
 					<Route path="/clients" element={<ProtectedRoute><ClientsPage /></ProtectedRoute>} />
 					<Route path="/products" element={<ProtectedRoute><ProductsPage /></ProtectedRoute>} />
 					<Route path="/product-manager" element={<ProtectedRoute><ProductManagerPage /></ProtectedRoute>} />
+					<Route path="/categories" element={<ProtectedRoute><CategoriesPage /></ProtectedRoute>} />
 					<Route path="/purchases" element={<ProtectedRoute><PurchasesPage /></ProtectedRoute>} />
 					<Route path="/repurchases" element={<ProtectedRoute><RepurchasesPage /></ProtectedRoute>} />
 					<Route path="/withdrawals" element={<ProtectedRoute><WithdrawalsPage /></ProtectedRoute>} />
+					<Route path="/deposits" element={<ProtectedRoute><DepositsPage /></ProtectedRoute>} />
 					<Route path="/balance" element={<ProtectedRoute><BalancePage /></ProtectedRoute>} />
 					<Route path="/points" element={<ProtectedRoute><PointsPage /></ProtectedRoute>} />
 					<Route path="/admin-management" element={<ProtectedRoute><AdminManagementPage /></ProtectedRoute>} />
+					<Route path="/invitation-codes" element={<ProtectedRoute><InvitationCodesPage /></ProtectedRoute>} />
 					<Route path="/customer-care" element={<ProtectedRoute><CustomerCarePage /></ProtectedRoute>} />
 					<Route path="/login-requests" element={<ProtectedRoute><LoginRequestsPage /></ProtectedRoute>} />
 					<Route path="/transactions" element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>} />

@@ -44,6 +44,161 @@ E-commerce platform with customer storefront, admin panel, and PocketBase backen
 
 ---
 
+## Admin Panel URL
+
+- **Customer storefront** (`apps/web`, port 3000): its `/admin` route redirects to the main admin panel —
+  point `VITE_ADMIN_URL` at the deployed admin origin (dev default `http://localhost:3001`, see `apps/web/.env.example`).
+- **Main admin panel** (`apps/admin`, port 3001): the single admin surface — dashboard, clients, products,
+  categories, purchases/repurchases, withdrawals, balance/points, invitation codes, login requests,
+  transaction history, audit logs, and settings.
+
+---
+
+## Bank Deposits (PIX)
+
+Customers can deposit money into their wallet using a Brazilian bank account / PIX:
+
+- **Customer** — storefront → Account → Depositar: pick the amount and method (PIX / TED / bank
+deposit), pay using the store's PIX key (shown as a QR code with copy fallback), then submit the request.
+- **Store owner** — register a free "chave PIX" in any Brazilian bank app (CPF, e-mail or phone)
+and paste it into **Admin → Settings → Deposits → Store PIX Key**; customers see it on the deposit form.
+- **Manual flow (default)** — admin verifies the payment in the bank statement and approves/rejects
+in **Admin → Deposits** (approve credits the balance transactionally).
+- **Automatic flow (optional)** — enable **PIX Auto-Confirm** in Settings and point a webhook at
+`POST /api/pix/webhook`. Protect it with the `PIX_WEBHOOK_SECRET` env var, accepted via `?token=`,
+the `x-webhook-token` header, Asaas's `asaas-access-token` header, or HMAC-SHA256 in
+`x-asaas-signature`/`x-hub-signature`. Payments are matched to pending deposits (by payment id
+when a charge exists, else by amount) and credited transactionally; duplicate webhooks are
+idempotent. See **Production webhook configuration** below.
+- **Asaas charge creation (optional)** — set `PIX_ASAAS_API_KEY` and `PIX_ASAAS_BASE_URL` on the
+PocketBase server. Each deposit request then creates a real Asaas PIX charge (customer
+auto-provisioned by user id); the returned QR/payload is shown to the customer and the webhook
+matches the deposit by the unique `payment.id` — exact, not amount-based. If Asaas is not
+configured, deposits fall back to the static PIX key flow with amount matching.
+
+### Production webhook configuration
+
+**1. Asaas (recommended — native PIX charges, exact matching)**
+
+1. Create an account at [asaas.com](https://www.asaas.com) (works with just a CPF). Test
+   everything first in the **Sandbox** environment (`sandbox.asaas.com`).
+2. Set these env vars on the PocketBase server (Railway: Project → Variables):
+
+   | Variable | Value |
+   |---|---|
+   | `PIX_ASAAS_API_KEY` | your Asaas API key (Sandbox key while testing, Production key to go live) |
+   | `PIX_ASAAS_BASE_URL` | `https://sandbox.asaas.com/api/v3` or `https://api.asaas.com/api/v3` |
+   | `PIX_WEBHOOK_SECRET` | random token, 32–255 chars, **different from your API key** — this is your Asaas webhook authToken |
+3. In **Admin → Settings → Deposits**, enable **PIX Auto-Confirm**.
+4. Register the webhook in Asaas (**Integrações → Webhooks → New webhook**):
+   URL `https://<your-app>.up.railway.app/api/pix/webhook`, set the **authToken** to the same value
+   as `PIX_WEBHOOK_SECRET`, and subscribe to the payment events (`PAYMENT_RECEIVED`).
+
+Asaas authenticates webhook calls with the `asaas-access-token` header (the endpoint accepts that
+header, or `?token=`, `x-webhook-token`, or an HMAC signature). Asaas delivers **at least once**
+and retries on non-2xx — the endpoint is idempotent, so replays never double-credit. Real Asaas
+events carry only `payment.id` (no amount): the endpoint matches the stored deposit by that id
+and credits the deposit's own amount — never a webhook-supplied value.
+
+**2. Mercado Pago (via the included relay worker)**
+
+Mercado Pago webhooks only send `{ action, data: { id } }` with no payment details, so the endpoint
+cannot confirm a payment from the webhook alone. A ready-to-deploy **Cloudflare Worker** lives in
+[`relays/mercado-pago-worker/`](relays/mercado-pago-worker/): it receives the MP `payment.updated`
+event, calls `GET https://api.mercadopago.com/v1/payments/{id}` with your access token, and
+forwards an Asaas-style payload signed with the canonical-JSON HMAC:
+
+```json
+{ "event": "PAYMENT_RECEIVED", "payment": { "id": "<mp-payment-id>", "value": 123.45, "status": "approved" } }
+```
+
+Deploy with `npx wrangler deploy` (secrets: `MP_ACCESS_TOKEN`, `PIX_WEBHOOK_SECRET`;
+var: `PIX_WEBHOOK_URL`), then register the worker's URL in the Mercado Pago dashboard for
+`payment.created` / `payment.updated`. Only `status: "approved"` payments are forwarded; MP API
+failures answer 502 so Mercado Pago retries; the store endpoint is idempotent.
+Test locally against the real API: `node relays/mercado-pago-worker/test.mjs` (12 checks).
+
+**3. HMAC signing requirement**
+
+When using HMAC instead of the token, the signature must be computed over **canonical JSON —
+recursively sorted keys** — because PocketBase cannot reliably reproduce the raw request body
+byte-for-byte (Go map re-serialization reorders keys, which made raw-body signing intermittently
+fail). Node example:
+
+```js
+const canonicalize = (v) => Array.isArray(v)
+  ? "[" + v.map(canonicalize).join(",") + "]"
+  : v && typeof v === "object"
+    ? "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonicalize(v[k])).join(",") + "}"
+    : JSON.stringify(v);
+const sig = crypto.createHmac("sha256", process.env.PIX_WEBHOOK_SECRET)
+  .update(canonicalize(payload)).digest("hex");
+// send in header: x-asaas-signature   (x-hub-signature also accepted)
+```
+
+**4. Asaas sandbox (test against the real sandbox)**
+
+Once you have a free sandbox key (sandbox.asaas.com → Chave de API), one command provisions the
+webhook on Asaas, creates a test PIX charge, and prints the exact env config:
+
+```bash
+npm run asaas:sandbox -- --check                                        # usage
+ASAAS_SANDBOX_API_KEY=<key> npm run asaas:sandbox                        # charge + webhook (needs PUBLIC_WEBHOOK_URL for the webhook half)
+PUBLIC_WEBHOOK_URL=<public url of /api/pix/webhook> ASAAS_SANDBOX_API_KEY=<key> npm run asaas:sandbox
+```
+
+For a **one-command Railway setup** (provision the Asaas webhook, flip PIX Auto-Confirm ON, and
+print the exact env block to paste into Railway):
+
+```bash
+ADMIN_PASSWORD=<main-admin-password> PUBLIC_WEBHOOK_URL=https://<app>.up.railway.app/api/pix/webhook \
+  ASAAS_API_KEY=<asaas-token> npm run asaas:railway
+```
+
+It logs in as the main admin, registers/ reuses the Asaas webhook, enables auto-confirm, and prints
+`PIX_ASAAS_API_KEY`, `PIX_ASAAS_BASE_URL`, `PIX_WEBHOOK_SECRET`.
+
+The script generates the webhook `authToken` (48 hex chars) and prints it **once** — store it as
+`PIX_WEBHOOK_SECRET`. The webhook URL must be publicly reachable (ngrok / cloudflared tunnel to
+localhost:8090, or the Railway URL). The sandbox charge can be paid from the Asaas dashboard to
+fire `PAYMENT_RECEIVED` and confirm the automatic credit end-to-end.
+
+**5. Testing locally**
+
+```bash
+node .freebuff/mock-asaas.mjs      # Asaas-shaped mock on :8199 (serves /api/v3)
+# then start PocketBase with:
+#   PIX_ASAAS_API_KEY=mockkey PIX_ASAAS_BASE_URL=http://localhost:8199/api/v3 \
+#   PIX_WEBHOOK_SECRET=testsecret123
+node .freebuff/stress-webhook.mjs  # determinism + production-shape checks (value-less event, token header)
+node .freebuff/test-e2e-local.mjs  # full regression suite (52 checks incl. webhook & points cases)
+node relays/mercado-pago-worker/test.mjs  # relay integration (12 checks)
+```
+
+---
+
+## Points (Rewards)
+
+Customers earn and spend **points** entirely inside the store:
+
+- **Earn on purchase** — automatic: +1 point per `purchasePointsStep` reais spent
+  (default R$10, e.g. a R$65 order → +6 points). Logged as a `points_increase`.
+- **Earn on referral** — when a new customer signs up with a shared invite code, the customer who
+  holds that code (the inviter) gets `referralBonusPoints` (default 20). Logged as a
+  `points_increase` with reason “Bônus por indicação”.
+- **Registration bonus** — new customers start with `defaultPoints` (default 10).
+- **Spend — redeem to balance** — customers convert points into wallet balance on the Account
+  page (“Resgatar pontos”): `pointsPerReais` points = R$1 (default 1 point = R$1). Redemption is
+  atomic and logs both a `points_decrease` and a `balance_increase`.
+
+Owners tune the rates in **Admin → Settings → Points**: points-per-Real redeemed, reais-per-point
+earned, and referral bonus. Admins can still grant/remove points manually via **Admin → Points**.
+
+Reference implementation: checkout awards purchase points; `POST /api/points/redeem` converts
+points to balance; the register route awards the referral bonus.
+
+---
+
 ## Security Fixes (August 2026)
 
 All critical security issues have been fixed and deployed. See [CHANGELOG.md](CHANGELOG.md) for full details.

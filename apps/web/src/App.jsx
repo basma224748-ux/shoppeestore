@@ -2,10 +2,12 @@ import React from 'react';
 import { Route, Routes, BrowserRouter as Router } from 'react-router-dom';
 import ScrollToTop from './components/ScrollToTop';
 import { AuthProvider } from '@/contexts/AuthContext';
+import { FavoritesProvider } from '@/contexts/FavoritesContext';
 import { CartProvider } from '@/contexts/CartContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { Toaster } from '@/components/ui/toaster';
 import HomePage from '@/pages/HomePage';
+import FavoritesPage from '@/pages/FavoritesPage';
 import LoginPage from '@/pages/LoginPage';
 import RegisterPage from '@/pages/RegisterPage';
 import ProductPage from '@/pages/ProductPage';
@@ -17,10 +19,12 @@ import DashboardPage from '@/pages/DashboardPage';
 import PurchasesPage from '@/pages/PurchasesPage';
 import RepurchasesPage from '@/pages/RepurchasesPage';
 import WithdrawalsPage from '@/pages/WithdrawalsPage';
+import DepositsPage from '@/pages/DepositsPage';
 import TransactionHistoryPage from '@/pages/TransactionHistoryPage';
 import CustomerCarePage from '@/pages/CustomerCarePage';
 import CalculatorPage from '@/pages/CalculatorPage';
-import AdminPage from '@/pages/AdminPage';
+import AdminRedirect from '@/components/AdminRedirect';
+import AdminGate from '@/components/AdminGate';
 
 class AppErrorBoundary extends React.Component {
     state = { hasError: false };
@@ -52,6 +56,7 @@ function App() {
     return (
         <AppErrorBoundary>
             <AuthProvider>
+                <FavoritesProvider>
                 <CartProvider>
                     <Router>
                     <ScrollToTop />
@@ -61,6 +66,14 @@ function App() {
                         <Route path="/register" element={<RegisterPage />} />
                         <Route path="/product/:id" element={<ProductPage />} />
                         <Route path="/cart" element={<CartPage />} />
+                        <Route
+                            path="/favorites"
+                            element={
+                                <ProtectedRoute>
+                                    <FavoritesPage />
+                                </ProtectedRoute>
+                            }
+                        />
                         <Route
                             path="/checkout"
                             element={
@@ -97,7 +110,15 @@ function App() {
                             path="/admin"
                             element={
                                 <ProtectedRoute>
-                                    <AdminPage />
+                                    <AdminRedirect />
+                                </ProtectedRoute>
+                            }
+                        />
+                        <Route
+                            path="/store-admin"
+                            element={
+                                <ProtectedRoute>
+                                    <AdminGate />
                                 </ProtectedRoute>
                             }
                         />
@@ -126,6 +147,14 @@ function App() {
                             }
                         />
                         <Route
+                            path="/deposits"
+                            element={
+                                <ProtectedRoute>
+                                    <DepositsPage />
+                                </ProtectedRoute>
+                            }
+                        />
+                        <Route
                             path="/transaction-history"
                             element={
                                 <ProtectedRoute>
@@ -146,6 +175,7 @@ function App() {
                     <Toaster />
                     </Router>
                 </CartProvider>
+                </FavoritesProvider>
             </AuthProvider>
         </AppErrorBoundary>
     );

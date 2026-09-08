@@ -16,6 +16,12 @@ export const formatDate = (date) => {
 	return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
+export const resolveImage = (src) => {
+	const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+	if (typeof src === 'string' && src.startsWith('/api/') && base) return base + src;
+	return src;
+};
+
 export const slugify = (value) =>
 	String(value || 'product')
 		.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')

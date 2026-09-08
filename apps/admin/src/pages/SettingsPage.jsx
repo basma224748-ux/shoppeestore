@@ -78,9 +78,51 @@ const SettingsPage = () => {
 							</div>
 						</div>
 
-						{/* General */}
+						{/* Deposits */}
 						<div className="rounded-2xl border border-border bg-white p-4">
-							<h3 className="text-sm font-bold">General</h3>
+							<h3 className="text-sm font-bold">Deposits</h3>
+							<div className="mt-3 space-y-3">
+								<label className="flex items-center justify-between">
+									<span className="text-sm">PIX Auto-Confirm <span className="text-xs text-muted-foreground">(webhook credits deposits automatically)</span></span>
+									<button onClick={() => update('pixAutoConfirm', !settings.pixAutoConfirm)}
+										className={`relative h-6 w-11 rounded-full transition ${settings.pixAutoConfirm ? 'bg-primary' : 'bg-gray-300'}`}>
+										<span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${settings.pixAutoConfirm ? 'left-5.5' : 'left-0.5'}`}
+											style={{ left: settings.pixAutoConfirm ? '22px' : '2px' }} />
+									</button>
+								</label>
+								<div>
+									<label className="text-xs font-bold text-muted-foreground">Store PIX Key (shown to customers on the deposit form)</label>
+									<input value={settings.depositPixKey || ''} onChange={(e) => update('depositPixKey', e.target.value)}
+										placeholder="e.g. CPF, e-mail or phone — create it in your bank app (PIX area)"
+										className="mt-1 w-full rounded-xl border border-border px-3 py-2.5 text-sm outline-none focus:border-primary" />
+								</div>                            </div>
+                        </div>
+
+                        {/* Points */}
+                        <div className="rounded-2xl border border-border bg-white p-4">
+                            <h3 className="text-sm font-bold">Points</h3>
+                            <div className="mt-3 space-y-3">
+                                <div>
+                                    <label className="text-xs font-bold text-muted-foreground">Points per R$1 redeemed to balance</label>
+                                    <input type="number" value={settings.pointsPerReais || 1} onChange={(e) => update('pointsPerReais', Number(e.target.value))}
+                                        className="mt-1 w-full rounded-xl border border-border px-3 py-2.5 text-sm outline-none focus:border-primary" />
+                                </div>
+                                <div>
+                                    <label className="text-xs font-bold text-muted-foreground">Reais spent per 1 point earned (purchase)</label>
+                                    <input type="number" value={settings.purchasePointsStep || 10} onChange={(e) => update('purchasePointsStep', Number(e.target.value))}
+                                        className="mt-1 w-full rounded-xl border border-border px-3 py-2.5 text-sm outline-none focus:border-primary" />
+                                </div>
+                                <div>
+                                    <label className="text-xs font-bold text-muted-foreground">Points per referred signup (referral bonus)</label>
+                                    <input type="number" value={settings.referralBonusPoints || 20} onChange={(e) => update('referralBonusPoints', Number(e.target.value))}
+                                        className="mt-1 w-full rounded-xl border border-border px-3 py-2.5 text-sm outline-none focus:border-primary" />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* General */}
+                        <div className="rounded-2xl border border-border bg-white p-4">
+                            <h3 className="text-sm font-bold">General</h3>
 							<div className="mt-3 space-y-3">
 								<div>
 									<label className="text-xs font-bold text-muted-foreground">Default Points (new customers)</label>

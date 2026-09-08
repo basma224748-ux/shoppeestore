@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import pb from '@/lib/pocketbaseClient';
 import AdminLayout from '@/components/AdminLayout';
-import { money, formatDate } from '@/lib/utils';
+import { money, formatDate, resolveImage } from '@/lib/utils';
 import { Search, ExternalLink, Copy, Check, ArrowUpDown, Eye, Edit, X } from 'lucide-react';
 
 const ProductManagerPage = () => {
@@ -90,7 +90,7 @@ const ProductManagerPage = () => {
 					<button onClick={() => setSelectedProduct(null)} className="text-sm font-semibold text-primary hover:underline">&larr; Back to Product Manager</button>
 					<div className="rounded-2xl border border-border bg-white p-4">
 						<div className="flex gap-4">
-							{selectedProduct.image && <img src={selectedProduct.image} alt={selectedProduct.title} className="h-24 w-24 rounded-xl object-cover" />}
+							{selectedProduct.image && <img src={resolveImage(selectedProduct.image)} alt={selectedProduct.title} className="h-24 w-24 rounded-xl object-cover" />}
 							<div>
 								<h2 className="text-lg font-extrabold">{selectedProduct.title}</h2>
 								<p className="text-sm text-primary font-bold">{money(selectedProduct.price)}</p>
@@ -200,7 +200,7 @@ const ProductManagerPage = () => {
 							return (
 								<div key={p.id} className="flex items-center gap-3 rounded-xl border border-border bg-white p-3 text-sm lg:grid lg:grid-cols-12 lg:gap-2">
 									<div className="flex min-w-0 items-center gap-3 lg:col-span-4">
-										{p.image && <img src={p.image} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />}
+										{p.image && <img src={resolveImage(p.image)} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />}
 										<div className="min-w-0">
 											<p className="truncate font-semibold">{p.title}</p>
 											<p className="text-[11px] text-muted-foreground">{p.id}</p>
