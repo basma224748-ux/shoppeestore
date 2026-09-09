@@ -1,44 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet';
-import QRCode from 'qrcode';
 import pb from '@/lib/pocketbaseClient';
 import AppShell, { money } from '@/components/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
-import { buildPixPayload } from '@/lib/pixCode';
 
 const statusTone = (s) => s === 'approved' ? 'bg-emerald-50 text-emerald-700' : s === 'rejected' ? 'bg-red-50 text-red-700' : 'bg-orange-50 text-orange-700';
 const statusLabel = (s) => s === 'approved' ? 'Aprovado' : s === 'rejected' ? 'Rejeitado' : 'Pendente';
-
-const DEFAULT_USDT_ADDRESS = 'TX9zUsdtTRC20WalletAddress88888888';
 
 const DepositsPage = () => {
     const { user, refreshUser } = useAuth();
     const [deposits, setDeposits] = useState([]);
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
-    const [form, setForm] = useState({ amount: '', method: 'USDT (TRC20)', pixKey: '' });
+    const [form, setForm] = useState({ amount: '', method: 'Bybit Wallet', pixKey: '' });
     const [submitting, setSubmitting] = useState(false);
-    const [storePixKey, setStorePixKey] = useState('');
-    const [qrDataUrl, setQrDataUrl] = useState('');
     const [copied, setCopied] = useState('');
-    const [charge, setCharge] = useState(null);
-
-    const walletAddress = storePixKey || DEFAULT_USDT_ADDRESS;
-
-    const pixPayload = useMemo(
-        () => walletAddress,
-        [walletAddress],
-    );
-
-    useEffect(() => {
-        let alive = true;
-        if (!pixPayload) { setQrDataUrl(''); return; }
-        QRCode.toDataURL(pixPayload, { margin: 1, width: 240, errorCorrectionLevel: 'M' })
-            .then((url) => { if (alive) setQrDataUrl(url); })
-            .catch(() => { if (alive) setQrDataUrl(''); });
-        return () => { alive = false; };
-    }, [pixPayload]);
 
     const copyText = async (label, text) => {
         try {
@@ -51,15 +28,11 @@ const DepositsPage = () => {
     const load = async () => {
         setLoading(true);
         try {
-            const [list, status] = await Promise.all([
-                pb.collection('deposits').getFullList({
-                    filter: pb.filter('owner = {:id}', { id: user.id }),
-                    sort: '-created',
-                }),
-                pb.send('/api/store/status').catch(() => null),
-            ]);
+            const list = await pb.collection('deposits').getFullList({
+                filter: pb.filter('owner = {:id}', { id: user.id }),
+                sort: '-created',
+            });
             setDeposits(list);
-            if (status?.depositPixKey) setStorePixKey(status.depositPixKey);
         } catch { /* ignore */ }
         setLoading(false);
     };
@@ -72,15 +45,12 @@ const DepositsPage = () => {
         if (!Number.isFinite(amount) || amount <= 0) return;
         setSubmitting(true);
         try {
-            const res = await pb.send('/api/deposit', {
+            await pb.send('/api/deposit', {
                 method: 'POST',
                 body: { amount, method: form.method, pixKey: form.pixKey.trim() },
             });
             toast({ title: 'Solicitação de depósito enviada' });
-            if (res?.pixCopyPaste) {
-                setCharge({ pixQrCode: res.pixQrCode, pixCopyPaste: res.pixCopyPaste, amount });
-            }
-            setForm({ amount: '', method: 'PIX', pixKey: '' });
+            setForm({ amount: '', method: 'Bybit Wallet', pixKey: '' });
             setShowForm(false);
             if (refreshUser) await refreshUser();
             load();
@@ -98,7 +68,7 @@ const DepositsPage = () => {
         <AppShell title="Depositar">
             <Helmet>
                 <title>Depositar — Shopee</title>
-                <meta name="description" content="Deposite usando sua conta bancária ou PIX e veja o histórico." />
+                <meta name="description" content="Deposite usando Bybit Pay / Wallet e veja o histórico." />
             </Helmet>
             <div className="space-y-3 p-3">
                 {/* Balance Card */}
@@ -117,36 +87,25 @@ const DepositsPage = () => {
 
                 {showForm && (
                     <form onSubmit={submit} className="space-y-3 rounded-2xl border border-border bg-white p-3">
-                        <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">
-                            <p className="text-xs font-bold text-primary text-center">
-                                {form.method.includes('Bybit') ? 'Bybit Pay — QR Code de Pagamento' : 'Carteira Digital USDT (TRC20)'}
+                        <div className="rounded-xl border border-yellow-500/30 bg-yellow-500/5 p-3">
+                            <p className="text-xs font-bold text-yellow-700 text-center">
+                                Bybit Pay — QR Code de Pagamento
                             </p>
-                            {form.method.includes('Bybit') ? (
-                                <div className="mx-auto mt-2 w-fit rounded-xl bg-black p-2 border border-yellow-500/30">
-                                    <img src="/bybit-pay-qr.png" alt="Bybit Pay QR code" className="h-48 w-auto rounded-lg object-contain" />
-                                </div>
-                            ) : qrDataUrl ? (
-                                <div className="mx-auto mt-2 w-fit rounded-xl bg-white p-2 border border-border">
-                                    <img src={qrDataUrl} alt="QR code USDT TRC20" className="h-44 w-44" />
-                                </div>
-                            ) : null}
-                            <p className="mt-2 text-center break-all font-mono text-xs font-bold text-foreground bg-white p-2 rounded-lg border border-border">{walletAddress}</p>
-                            <div className="mt-2 flex flex-wrap justify-center gap-2">
-                                <button type="button" onClick={() => copyText('wallet', walletAddress)}
-                                    className="rounded-lg border border-primary/30 bg-white px-3 py-1.5 text-[11px] font-bold text-primary active:scale-95 transition">
-                                    {copied === 'wallet' ? 'Copiado!' : 'Copiar endereço da carteira'}
+                            <div className="mx-auto mt-2 w-fit rounded-xl bg-black p-2 border border-yellow-500/30">
+                                <img src="/bybit-pay-qr.png" alt="Bybit Pay QR code" className="h-48 w-auto rounded-lg object-contain" />
+                            </div>
+                            <div className="mt-3 flex flex-wrap justify-center gap-2">
+                                <a href="https://i.bybit.com/r1abLq5" target="_blank" rel="noreferrer"
+                                    className="rounded-lg bg-yellow-500 px-4 py-2 text-xs font-bold text-black hover:bg-yellow-400 active:scale-95 transition shadow-sm">
+                                    Abrir Link Bybit Pay (i.bybit.com/r1abLq5)
+                                </a>
+                                <button type="button" onClick={() => copyText('link', 'https://i.bybit.com/r1abLq5')}
+                                    className="rounded-lg border border-yellow-500/50 bg-white px-3 py-2 text-xs font-bold text-yellow-700 active:scale-95 transition">
+                                    {copied === 'link' ? 'Copiado!' : 'Copiar Link'}
                                 </button>
-                                {form.method.includes('Bybit') && (
-                                    <a href="https://i.bybit.com/r1abLq5" target="_blank" rel="noreferrer"
-                                        className="rounded-lg border border-yellow-500 bg-yellow-500/10 px-3 py-1.5 text-[11px] font-bold text-yellow-700 active:scale-95 transition">
-                                        Abrir Link Bybit Pay
-                                    </a>
-                                )}
                             </div>
                             <p className="mt-2 text-center text-[11px] text-muted-foreground">
-                                {form.method.includes('Bybit')
-                                    ? 'Escaneie o QR Code do Bybit Pay com o app da Bybit ou abra o link acima para concluir o pagamento.'
-                                    : 'Escaneie o QR Code ou copie o endereço da carteira USDT (TRC20) acima para realizar a transferência.'}
+                                Escaneie o QR Code com o aplicativo da Bybit ou toque no botão acima para concluir o pagamento via Bybit Pay.
                             </p>
                         </div>
 
@@ -160,15 +119,12 @@ const DepositsPage = () => {
                             <label className="text-xs font-medium text-muted-foreground">Forma de pagamento</label>
                             <select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}
                                 className="w-full rounded-xl border border-input px-3 py-2.5 text-sm">
-                                <option value="USDT (TRC20)">USDT (TRC20)</option>
-                                <option value="Binance Pay">Binance Pay</option>
-                                <option value="Bybit Wallet">Bybit Wallet</option>
-                                <option value="PIX">PIX</option>
+                                <option value="Bybit Wallet">Bybit Pay / Bybit Wallet</option>
                             </select>
                         </div>
                         <div className="grid gap-2">
-                            <label className="text-xs font-medium text-muted-foreground">Endereço da carteira ou TXID de origem <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
-                            <input placeholder="Endereço da carteira, e-mail da Binance ou TXID" value={form.pixKey}
+                            <label className="text-xs font-medium text-muted-foreground">ID da transação ou E-mail / UID da Bybit <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
+                            <input placeholder="Informe seu UID, E-mail Bybit ou ID da transação" value={form.pixKey}
                                 onChange={(e) => setForm({ ...form, pixKey: e.target.value })}
                                 className="w-full rounded-xl border border-input px-3 py-2.5 text-sm" />
                         </div>
@@ -176,9 +132,9 @@ const DepositsPage = () => {
                         <div className="rounded-xl bg-muted p-3 text-xs">
                             <p className="font-bold">Como funciona</p>
                             <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-muted-foreground">
-                                <li>Envie o valor em USDT (TRC20) ou via wallet digital para a carteira da loja.</li>
-                                <li>Informe o valor e a forma de pagamento acima.</li>
-                                <li>A equipe confirma o recebimento na blockchain/carteira e o saldo é creditado.</li>
+                                <li>Abra o app Bybit, escaneie o QR Code ou acesse o link de pagamento.</li>
+                                <li>Realize a transferência do valor desejado via Bybit Pay.</li>
+                                <li>Informe o valor depositado acima para solicitar o crédito na sua conta.</li>
                             </ol>
                         </div>
 
@@ -187,25 +143,6 @@ const DepositsPage = () => {
                             {submitting ? 'Enviando...' : 'Solicitar depósito'}
                         </button>
                     </form>
-                )}
-
-                {charge && (
-                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
-                        <p className="text-sm font-bold text-emerald-800">Pagamento PIX gerado — escaneie para pagar</p>
-                        <p className="text-xs text-emerald-700">Valor: {money(charge.amount)}</p>
-                        {charge.pixQrCode && (
-                            <div className="mx-auto mt-2 w-fit rounded-xl bg-white p-2">
-                                <img src={`data:image/png;base64,${charge.pixQrCode}`} alt="QR code PIX do pagamento" className="h-44 w-44" />
-                            </div>
-                        )}
-                        <div className="mt-2 flex flex-wrap justify-center gap-2">
-                            <button type="button" onClick={() => copyText('charge', charge.pixCopyPaste)}
-                                className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-[11px] font-bold text-emerald-700">
-                                {copied === 'charge' ? 'Copiado!' : 'Copiar código PIX'}
-                            </button>
-                        </div>
-                        <p className="mt-2 text-center text-[11px] text-emerald-700">Depois de pagar, aguarde a confirmação automática ou da equipe.</p>
-                    </div>
                 )}
 
                 <h3 className="text-sm font-semibold">Histórico de depósitos</h3>
@@ -224,7 +161,7 @@ const DepositsPage = () => {
                                     </span>
                                 </div>
                                 <p className="mt-1 text-xs text-muted-foreground">
-                                    {d.method || 'PIX'}{d.pixKey ? ` · ${d.pixKey}` : ''}
+                                    {d.method || 'Bybit Wallet'}{d.pixKey ? ` · ${d.pixKey}` : ''}
                                 </p>
                                 {d.rejectionReason && (
                                     <p className="mt-2 rounded-lg bg-red-50 p-2 text-xs text-red-700">Motivo: {d.rejectionReason}</p>
