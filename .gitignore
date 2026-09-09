@@ -29,6 +29,7 @@ npm-debug.log*
 # ===========================
 # Build output
 # ===========================
+dist/
 
 # ===========================
 # OS / IDE
@@ -45,3 +46,4 @@ Thumbs.db
 # Freebuff / tooling
 # ===========================
 .freebuff/
+vault/
