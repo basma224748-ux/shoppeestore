@@ -3,9 +3,9 @@
 migrate(
     (app) => {
         const settings = app.findCollectionByNameOrId("store_settings");
-        if (!settings.fields.has("pointsPerReais")) settings.fields.add(new NumberField({ name: "pointsPerReais" }));   // 1 point redeemed = R$N balance
-        if (!settings.fields.has("purchasePointsStep")) settings.fields.add(new NumberField({ name: "purchasePointsStep" })); // 1 point per R$N spent
-        if (!settings.fields.has("referralBonusPoints")) settings.fields.add(new NumberField({ name: "referralBonusPoints" })); // points per referred signup
+        if (!settings.fields.getByName("pointsPerReais")) settings.fields.add(new NumberField({ name: "pointsPerReais" }));   // 1 point redeemed = R$N balance
+        if (!settings.fields.getByName("purchasePointsStep")) settings.fields.add(new NumberField({ name: "purchasePointsStep" })); // 1 point per R$N spent
+        if (!settings.fields.getByName("referralBonusPoints")) settings.fields.add(new NumberField({ name: "referralBonusPoints" })); // points per referred signup
         app.save(settings);
         const setting = app.findFirstRecordByData("store_settings", "storeName", "Shopee");
         if (setting) {

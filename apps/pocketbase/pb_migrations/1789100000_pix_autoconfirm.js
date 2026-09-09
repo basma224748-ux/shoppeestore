@@ -3,7 +3,7 @@
 migrate(
     (app) => {
         const settings = app.findCollectionByNameOrId("store_settings");
-        if (!settings.fields.has("pixAutoConfirm")) settings.fields.add(new BoolField({ name: "pixAutoConfirm", required: false }));
+        if (!settings.fields.getByName("pixAutoConfirm")) settings.fields.add(new BoolField({ name: "pixAutoConfirm", required: false }));
         app.save(settings);
     },
     (app) => {

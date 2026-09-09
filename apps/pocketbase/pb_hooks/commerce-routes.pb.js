@@ -1012,12 +1012,19 @@ routerAdd("POST", "/api/pix/webhook", function(e) {
     if (secret) {
         var headers = e.requestInfo().headers || {};
         var q = e.requestInfo().query || {};
-        var pick = function(name) {
-            return String(headers[name] || headers[name.toLowerCase()] || headers[name.charAt(0).toUpperCase() + name.slice(1)] || headers[name.replace(/-/g, "_")] || "");
+        var getHeader = function(name) {
+            var target = name.toLowerCase().replace(/-/g, "_");
+            for (var k in headers) {
+                if (k.toLowerCase().replace(/-/g, "_") === target) {
+                    var v = headers[k];
+                    return Array.isArray(v) ? String(v[0] || "") : String(v || "");
+                }
+            }
+            return "";
         };
-        var ok = String(q.token || "") === secret || pick("x-webhook-token") === secret || pick("asaas-access-token") === secret;
+        var ok = String(q.token || "") === secret || getHeader("x-webhook-token") === secret || getHeader("asaas-access-token") === secret;
         if (!ok) {
-            var hmacHeader = pick("x-asaas-signature") || pick("x-hub-signature");
+            var hmacHeader = getHeader("x-asaas-signature") || getHeader("x-hub-signature");
             if (hmacHeader) {
                 var expected = $security.hs256(canonical, secret);
                 if (hmacHeader.toLowerCase() === String(expected).toLowerCase()) ok = true;

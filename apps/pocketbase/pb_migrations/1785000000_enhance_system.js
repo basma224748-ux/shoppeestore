@@ -24,8 +24,8 @@ migrate(
         // Seed default values into the existing store_settings record
         const setting = app.findFirstRecordByData("store_settings", "storeName", "Shopee");
         if (setting) {
-            if (setting.get("defaultPoints") == null) setting.set("defaultPoints", 10);
-            if (setting.get("registrationEnabled") == null) setting.set("registrationEnabled", true);
+            if (setting.get("defaultPoints") == null || setting.get("defaultPoints") === 0) setting.set("defaultPoints", 10);
+            setting.set("registrationEnabled", true);
             if (setting.get("maintenanceMode") == null) setting.set("maintenanceMode", false);
             if (setting.get("customerCareMessage") == null) setting.set("customerCareMessage", "");
             app.save(setting);
