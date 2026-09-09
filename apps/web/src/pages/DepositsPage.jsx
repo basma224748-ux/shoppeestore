@@ -118,21 +118,35 @@ const DepositsPage = () => {
                 {showForm && (
                     <form onSubmit={submit} className="space-y-3 rounded-2xl border border-border bg-white p-3">
                         <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">
-                            <p className="text-xs font-bold text-primary text-center">Carteira Digital USDT (TRC20)</p>
-                            {qrDataUrl && (
+                            <p className="text-xs font-bold text-primary text-center">
+                                {form.method.includes('Bybit') ? 'Bybit Pay — QR Code de Pagamento' : 'Carteira Digital USDT (TRC20)'}
+                            </p>
+                            {form.method.includes('Bybit') ? (
+                                <div className="mx-auto mt-2 w-fit rounded-xl bg-black p-2 border border-yellow-500/30">
+                                    <img src="/bybit-pay-qr.png" alt="Bybit Pay QR code" className="h-48 w-auto rounded-lg object-contain" />
+                                </div>
+                            ) : qrDataUrl ? (
                                 <div className="mx-auto mt-2 w-fit rounded-xl bg-white p-2 border border-border">
                                     <img src={qrDataUrl} alt="QR code USDT TRC20" className="h-44 w-44" />
                                 </div>
-                            )}
+                            ) : null}
                             <p className="mt-2 text-center break-all font-mono text-xs font-bold text-foreground bg-white p-2 rounded-lg border border-border">{walletAddress}</p>
                             <div className="mt-2 flex flex-wrap justify-center gap-2">
                                 <button type="button" onClick={() => copyText('wallet', walletAddress)}
                                     className="rounded-lg border border-primary/30 bg-white px-3 py-1.5 text-[11px] font-bold text-primary active:scale-95 transition">
                                     {copied === 'wallet' ? 'Copiado!' : 'Copiar endereço da carteira'}
                                 </button>
+                                {form.method.includes('Bybit') && (
+                                    <a href="https://i.bybit.com/r1abLq5" target="_blank" rel="noreferrer"
+                                        className="rounded-lg border border-yellow-500 bg-yellow-500/10 px-3 py-1.5 text-[11px] font-bold text-yellow-700 active:scale-95 transition">
+                                        Abrir Link Bybit Pay
+                                    </a>
+                                )}
                             </div>
                             <p className="mt-2 text-center text-[11px] text-muted-foreground">
-                                Escaneie o QR Code ou copie o endereço da carteira USDT (TRC20) acima para realizar a transferência.
+                                {form.method.includes('Bybit')
+                                    ? 'Escaneie o QR Code do Bybit Pay com o app da Bybit ou abra o link acima para concluir o pagamento.'
+                                    : 'Escaneie o QR Code ou copie o endereço da carteira USDT (TRC20) acima para realizar a transferência.'}
                             </p>
                         </div>
 
