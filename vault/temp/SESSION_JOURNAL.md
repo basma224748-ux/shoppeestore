@@ -113,3 +113,67 @@
 ## 2026-09-09 00:53:39.801Z pocketbase.error
 - message: GET /
 - data: {"auth":"","details":null,"error":"File not found.","execTime":0.410878,"method":"GET","referer":"","remoteIP":"127.0.0.1","status":404,"type":"request","url":"/","userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.7632.6 Safari/537.36","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:14:15.590Z pocketbase.error
+- message: POST /api/commerce/checkout
+- data: {"auth":"users","details":null,"error":"Checkout failed: Product already purchased.","execTime":1.721666,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":400,"type":"request","url":"/api/commerce/checkout","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:14:15.595Z pocketbase.error
+- message: POST /api/commerce/checkout
+- data: {"auth":"users","details":null,"error":"Checkout failed: Insufficient balance.","execTime":1.395729,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":400,"type":"request","url":"/api/commerce/checkout","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:14:15.597Z pocketbase.error
+- message: POST /api/commerce/checkout
+- data: {"auth":"users","error":"sql: no rows in result set","execTime":0.779936,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":0,"type":"request","url":"/api/commerce/checkout","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:14:15.604Z pocketbase.error
+- message: POST /api/admin/withdrawals/approve
+- data: {"auth":"users","details":null,"error":"Admin access required.","execTime":0.335025,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":403,"type":"request","url":"/api/admin/withdrawals/approve","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:14:15.607Z pocketbase.error
+- message: POST /api/admin/withdrawals/reject
+- data: {"auth":"users","details":null,"error":"Admin access required.","execTime":0.416701,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":403,"type":"request","url":"/api/admin/withdrawals/reject","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:14:15.639Z pocketbase.error
+- message: POST /api/pix/webhook
+- data: {"auth":"","details":null,"error":"Invalid webhook signature.","execTime":1.315253,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":401,"type":"request","url":"/api/pix/webhook","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:14:15.641Z pocketbase.error
+- message: POST /api/pix/webhook
+- data: {"auth":"","details":null,"error":"Invalid webhook signature.","execTime":0.351772,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":401,"type":"request","url":"/api/pix/webhook","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:14:15.789Z pocketbase.error
+- message: POST /api/pix/webhook
+- data: {"auth":"","details":null,"error":"Invalid webhook signature.","execTime":0.393041,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":401,"type":"request","url":"/api/pix/webhook","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:15:06.146Z pocketbase.error
+- message: POST /api/commerce/checkout
+- data: {"auth":"users","details":null,"error":"Checkout failed: Product already purchased.","execTime":1.617408,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":400,"type":"request","url":"/api/commerce/checkout","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:15:06.150Z pocketbase.error
+- message: POST /api/commerce/checkout
+- data: {"auth":"users","details":null,"error":"Checkout failed: Insufficient balance.","execTime":1.21395,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":400,"type":"request","url":"/api/commerce/checkout","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:15:06.153Z pocketbase.error
+- message: POST /api/commerce/checkout
+- data: {"auth":"users","error":"sql: no rows in result set","execTime":0.664503,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":0,"type":"request","url":"/api/commerce/checkout","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:15:06.160Z pocketbase.error
+- message: POST /api/admin/withdrawals/approve
+- data: {"auth":"users","details":null,"error":"Admin access required.","execTime":0.332473,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":403,"type":"request","url":"/api/admin/withdrawals/approve","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:15:06.161Z pocketbase.error
+- message: POST /api/admin/withdrawals/reject
+- data: {"auth":"users","details":null,"error":"Admin access required.","execTime":0.400296,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":403,"type":"request","url":"/api/admin/withdrawals/reject","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:15:06.183Z pocketbase.error
+- message: POST /api/pix/webhook
+- data: {"auth":"","details":null,"error":"Invalid webhook signature.","execTime":0.553691,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":401,"type":"request","url":"/api/pix/webhook","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:15:06.185Z pocketbase.error
+- message: POST /api/pix/webhook
+- data: {"auth":"","details":null,"error":"Invalid webhook signature.","execTime":0.367421,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":401,"type":"request","url":"/api/pix/webhook","userAgent":"node","userIP":"127.0.0.1"}
+
+## 2026-09-09 16:15:06.348Z pocketbase.error
+- message: POST /api/pix/webhook
+- data: {"auth":"","details":null,"error":"Invalid webhook signature.","execTime":0.407041,"method":"POST","referer":"","remoteIP":"127.0.0.1","status":401,"type":"request","url":"/api/pix/webhook","userAgent":"node","userIP":"127.0.0.1"}
