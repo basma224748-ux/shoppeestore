@@ -1175,14 +1175,16 @@ routerAdd("POST", "/api/register", function(e) {
     try { existing = $app.findFirstRecordByFilter("users", "username = {:username}", { username: username }); } catch(ex) { /* noop */ }
     if (existing) throw new BadRequestError("Este nome de usuario ja esta em uso.");
     var invitation = null;
-    try { invitation = $app.findFirstRecordByData("invitations", "code", inviteCode); } catch(ex) { /* noop */ }
+    try {
+        invitation = $app.findFirstRecordByFilter("invitations", "code = {:code} || code = {:ucode}", { code: inviteCode, ucode: inviteCode.toUpperCase() });
+    } catch(ex) { /* noop */ }
     if (!invitation) throw new BadRequestError("Invalid invitation code");
     var invUsed = invitation.getBool("used");
     var referrer = null;
     if (invUsed) {
         // Shared-code referral: a prior customer holds this code and invited this signup.
         try {
-            var refs = $app.findRecordsByFilter("users", "inviteCode = {:code} && isAdmin = false", "created", 1, 0, { code: inviteCode });
+            var refs = $app.findRecordsByFilter("users", "(inviteCode = {:code} || inviteCode = {:ucode}) && isAdmin = false", "created", 1, 0, { code: inviteCode, ucode: inviteCode.toUpperCase() });
             referrer = refs.length ? refs[0] : null;
         } catch(ex) { referrer = null; }
         if (!referrer) throw new BadRequestError("Invalid invitation code");
@@ -1237,7 +1239,9 @@ routerAdd("POST", "/api/validate-invite", function(e) {
     var code = String(body.code || "").trim();
     if (!code) return e.json(200, { valid: false });
     var invitation = null;
-    try { invitation = $app.findFirstRecordByData("invitations", "code", code); } catch(ex) { /* noop */ }
+    try {
+        invitation = $app.findFirstRecordByFilter("invitations", "code = {:code} || code = {:ucode}", { code: code, ucode: code.toUpperCase() });
+    } catch(ex) { /* noop */ }
     var valid = !!(invitation && !invitation.getBool("used"));
     if (valid) {
         var expiresAt = invitation.getString("expiresAt");

@@ -5,8 +5,8 @@
 	"private": true,
 	"scripts": {
 		"dev": "vite --host :: --port 3001",
-		"build": "vite build --outDir ../../dist/apps/admin",
-		"start": "vite preview --outDir ../../dist/apps/admin --host :: --port 3001"
+		"build": "vite build",
+		"start": "vite preview --host :: --port 3001"
 	},
 	"dependencies": {
 		"@radix-ui/react-dialog": "^1.1.15",
