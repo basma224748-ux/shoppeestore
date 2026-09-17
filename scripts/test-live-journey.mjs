@@ -1,6 +1,8 @@
 // Real-user journey test against the LIVE deployment — v2 (fixed shapes/timing)
 const BASE = "https://shoppeestore-production.up.railway.app";
 const ORIGIN = "https://shoppeestore-web.vercel.app";
+const ADMIN_EMAIL = "admin@shopmarket.com";
+const ADMIN_PASSWORD = "Adm1nShop2026!";
 const H = { "Content-Type": "application/json", Origin: ORIGIN };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -116,11 +118,14 @@ const balAfterBuy = await myBalance(T);
 const spent = balAfterCredit - balAfterBuy;
 assert(spent === Number(product.price), `Money deducted: R$${spent} (expected R$${product.price})`);
 
-// 8. Points from purchase
+// 8. Points from purchase (rate vem das settings da loja — o teste não assume valor fixo)
 console.log("\n── Step 8: Points from purchase ──");
 const pts = Number((await post("/api/collections/users/auth-refresh", null, T)).data?.record?.points ?? 0);
-const expectedPts = Number(login.data.record?.points ?? 0) + Math.floor(Number(product.price) / 10);
-assert(pts === expectedPts, `Points: ${pts} (signup + purchase = ${expectedPts})`);
+const adminLogin = await post("/api/admin/login/request", { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+const settings = await get("/api/admin/settings", adminLogin.data?.token);
+const rate = Number(settings.data?.pointsPerReais) || 1;
+const expectedPts = Number(login.data.record?.points ?? 0) + Math.floor(Number(product.price) / rate);
+assert(pts === expectedPts, `Points: ${pts} (signup ${login.data.record?.points} + floor(R$${product.price}/${rate}) = ${expectedPts})`);
 
 // 9. Order history
 console.log("\n── Step 9: Order history ──");
