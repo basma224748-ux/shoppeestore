@@ -3,6 +3,10 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   font-family: Inter, system-ui, sans-serif;
   overflow-x: clip;
@@ -17,19 +21,19 @@ body {
     --card-foreground: 220 14% 12%;
     --popover: 0 0% 100%;
     --popover-foreground: 220 14% 12%;
-    --primary: 14 90% 53%;
+    --primary: 28 99% 49%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 20 100% 96%;
-    --secondary-foreground: 14 80% 40%;
-    --muted: 220 14% 96%;
-    --muted-foreground: 220 8% 46%;
-    --accent: 14 90% 53%;
+    --secondary: 28 100% 96%;
+    --secondary-foreground: 28 90% 38%;
+    --muted: 24 20% 96%;
+    --muted-foreground: 24 8% 45%;
+    --accent: 28 99% 49%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
-    --border: 220 13% 91%;
-    --input: 220 13% 88%;
-    --ring: 14 90% 53%;
+    --border: 26 18% 90%;
+    --input: 26 18% 88%;
+    --ring: 28 99% 49%;
     --radius: 0.85rem;
   }
   .dark {
@@ -39,24 +43,24 @@ body {
     --card-foreground: 0 0% 98%;
     --popover: 220 14% 11%;
     --popover-foreground: 0 0% 98%;
-    --primary: 14 90% 53%;
+    --primary: 28 99% 52%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 220 14% 16%;
+    --secondary: 24 14% 18%;
     --secondary-foreground: 0 0% 98%;
-    --muted: 220 14% 14%;
-    --muted-foreground: 220 8% 65%;
-    --accent: 14 90% 53%;
+    --muted: 24 12% 14%;
+    --muted-foreground: 24 8% 65%;
+    --accent: 28 99% 52%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 62% 40%;
     --destructive-foreground: 0 0% 98%;
-    --border: 220 14% 20%;
-    --input: 220 14% 22%;
-    --ring: 14 90% 53%;
+    --border: 24 12% 22%;
+    --input: 24 12% 24%;
+    --ring: 28 99% 52%;
   }
 }
 
 .brand-gradient {
-  background: linear-gradient(97deg, hsl(14 90% 53%), hsl(1 84% 55%));
+  background: linear-gradient(97deg, hsl(28 100% 53%), hsl(15 96% 48%));
 }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }

@@ -5,10 +5,10 @@ import {
 	LayoutDashboard, Users, Package, FolderTree, ShoppingCart, Archive, Landmark,
 	ArrowDownToLine, WalletCards, Ticket, UserCog, MessageSquare, ShieldCheck, History,
 	FileText, BarChart3, Settings, LogOut, Menu, X, Bell, ChevronRight, Store,
-	KeyRound,
+	KeyRound, Images,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import ShopeeLogo from '@/components/ShopeeLogo';
+import TemuLogo from '@/components/TemuLogo';
 
 const NAV_ITEMS = [
 	{ label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
@@ -16,6 +16,7 @@ const NAV_ITEMS = [
 	{ label: 'Products', to: '/products', icon: Package },
 	{ label: 'Product Manager', to: '/product-manager', icon: Package },
 	{ label: 'Categories', to: '/categories', icon: FolderTree },
+	{ label: 'Hero Banners', to: '/banners', icon: Images },
 	{ label: 'Purchases', to: '/purchases', icon: ShoppingCart },
 	{ label: 'Repurchases', to: '/repurchases', icon: Archive },
 	{ label: 'Withdrawals', to: '/withdrawals', icon: Landmark },
@@ -49,9 +50,9 @@ const AdminLayout = ({ children, pendingCount = 0, pendingWithdrawals = 0 }) => 
 	const SidebarContent = () => (
 		<div className="flex h-full flex-col">
 			<div className="flex items-center gap-3 px-5 py-5">
-				<ShopeeLogo size={40} />
+				<TemuLogo size={40} />
 				<div>
-					<p className="font-extrabold tracking-tight">Shopee</p>
+					<p className="font-extrabold tracking-tight">Temu</p>
 					<p className="text-[11px] text-muted-foreground">Admin Panel</p>
 				</div>
 			</div>
@@ -129,7 +130,7 @@ const AdminLayout = ({ children, pendingCount = 0, pendingWithdrawals = 0 }) => 
 						<Menu className="h-5 w-5" />
 					</button>
 					<div className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex">
-						<ShopeeLogo size={18} /> Shopee <ChevronRight className="h-3 w-3" />
+						<TemuLogo size={18} /> Temu <ChevronRight className="h-3 w-3" />
 						<span className="font-semibold text-foreground">{pathname.split('/').pop()?.replace(/-/g, ' ') || 'Dashboard'}</span>
 					</div>
 					<div className="ml-auto flex items-center gap-3">

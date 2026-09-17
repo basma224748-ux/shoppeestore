@@ -26,7 +26,7 @@ const PurchasesPage = () => {
 	return (
 		<AppShell title={t("purchases.title")}>
 			<Helmet>
-				<title>Minhas Compras — Shopee</title>
+				<title>Minhas Compras — Temu</title>
 				<meta name="description" content="Veja todas as suas compras e seu status." />
 			</Helmet>
 			{loading ? (

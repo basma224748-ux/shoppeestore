@@ -7,7 +7,7 @@ import pt from './pt.json';
 import es from './es.json';
 import fr from './fr.json';
 
-const savedLang = localStorage.getItem('shopee-lang') || 'pt';
+const savedLang = localStorage.getItem('temu-lang') || 'pt';
 
 i18n
   .use(LanguageDetector)

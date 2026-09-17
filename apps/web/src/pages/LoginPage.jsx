@@ -3,7 +3,7 @@ import { Helmet } from 'react-helmet';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/contexts/AuthContext';
-import ShopeeLogo from '@/components/ShopeeLogo';
+import TemuLogo from '@/components/TemuLogo';
 
 const LoginPage = () => {
     const { t } = useTranslation();
@@ -51,13 +51,13 @@ const LoginPage = () => {
     return (
         <div className="min-h-[100dvh] bg-muted">
             <Helmet>
-                <title>{t("auth.login.title")} — Shopee</title>
+                <title>{t("auth.login.title")} — Temu</title>
                 <meta name="description" content="Acesse sua conta do marketplace para comprar, acompanhar pedidos e gerenciar sua carteira." />
             </Helmet>
             <div className="mx-auto min-h-[100dvh] w-full max-w-md bg-background px-6 pt-12">
                 <div className="mb-8 flex items-center gap-2">
-                    <ShopeeLogo size={32} />
-                    <span className="text-xl font-extrabold text-primary">Shopee</span>
+                    <TemuLogo size={32} />
+                    <span className="text-xl font-extrabold text-primary">Temu</span>
                 </div>
                 <h1 className="text-3xl font-bold">{t("auth.login.title")}</h1>
                 <Link to="/register" className="text-sm underline underline-offset-4">

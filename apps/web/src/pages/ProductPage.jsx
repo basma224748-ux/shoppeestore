@@ -75,7 +75,7 @@ const ProductPage = () => {
     return (
         <AppShell title="Detalhes do Produto">
             <Helmet>
-                <title>{`${product.title} — Shopee Marketplace`}</title>
+                <title>{`${product.title} — Temu Marketplace`}</title>
                 <meta name="description" content={`Compre ${product.title} por ${money(product.price)} com entrega rápida.`} />
             </Helmet>
             <ProductImage src={product.image} alt={product.title} className="aspect-square w-full object-cover" />

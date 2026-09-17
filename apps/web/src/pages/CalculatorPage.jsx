@@ -155,7 +155,7 @@ const CalculatorPage = () => {
     return (
         <AppShell title="Calculadora">
             <Helmet>
-                <title>Calculadora — Shopee</title>
+                <title>Calculadora — Temu</title>
                 <meta name="description" content="Calculadora simples para cálculos rápidos." />
             </Helmet>
 

@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import pb from '@/lib/pocketbaseClient';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
-import ShopeeLogo from '@/components/ShopeeLogo';
+import TemuLogo from '@/components/TemuLogo';
 import { Eye, EyeOff } from 'lucide-react';
 
 const Field = ({ id, label, ...rest }) => (
@@ -79,13 +79,13 @@ const RegisterPage = () => {
     return (
         <div className="min-h-[100dvh] bg-muted">
             <Helmet>
-                <title>{t("auth.register.title")} — Shopee</title>
+                <title>{t("auth.register.title")} — Temu</title>
                 <meta name="description" content="Crie sua conta no marketplace com código de convite e comece a comprar com desconto." />
             </Helmet>
             <div className="mx-auto min-h-[100dvh] w-full max-w-md bg-background px-6 pb-10 pt-10">
                 <div className="mb-6 flex items-center gap-2">
-                    <ShopeeLogo size={32} />
-                    <span className="text-xl font-extrabold text-primary">Shopee</span>
+                    <TemuLogo size={32} />
+                    <span className="text-xl font-extrabold text-primary">Temu</span>
                 </div>
                 <h1 className="text-3xl font-bold">{t("auth.register.title")}</h1>
                 <Link to="/login" className="text-sm underline underline-offset-4">{t("auth.register.hasAccount")}</Link>
@@ -102,7 +102,7 @@ const RegisterPage = () => {
                         </div>
                     </div>
                     <Field id="pp" label={t("auth.register.payPassword")} type="password" required value={form.payPassword} onChange={set('payPassword')} />
-                    <Field id="c" label={t("auth.register.inviteCode")} required placeholder="SHOPE2026" value={form.code} onChange={set('code')} />
+                    <Field id="c" label={t("auth.register.inviteCode")} required placeholder="TEMU2026" value={form.code} onChange={set('code')} />
                     {error && <p className="text-xs font-medium text-destructive">{error}</p>}
                     <button disabled={busy} type="submit" className="min-h-[48px] w-full rounded-xl brand-gradient text-sm font-bold text-white active:scale-[0.98] disabled:opacity-60">
                         {busy ? t('auth.register.loading') : t('auth.register.submit')}

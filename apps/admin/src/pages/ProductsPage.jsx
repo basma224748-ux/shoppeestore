@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import pb from '@/lib/pocketbaseClient';
 import AdminLayout from '@/components/AdminLayout';
 import { money, formatDate, slugify, resolveImage } from '@/lib/utils';
-import { Package, Plus, ExternalLink, Copy, Check } from 'lucide-react';
+import { Image as ImageIcon, Package, Plus, ExternalLink, Copy, Check, Upload } from 'lucide-react';
 
 const input = 'w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10';
 
@@ -15,6 +15,27 @@ const ProductsPage = () => {
 	const [copied, setCopied] = useState(false);
 	const [editingProduct, setEditingProduct] = useState(null);
 	const [editForm, setEditForm] = useState({});
+	const [uploading, setUploading] = useState(false);
+	const createFileInput = useRef(null);
+	const editFileInput = useRef(null);
+
+	// Envia a imagem escolhida ao PocketBase: o servidor guarda o arquivo no
+	// registro e preenche o campo image com /api/files/products/...
+	const uploadProductImage = async (productId, file, after) => {
+		if (!file || !productId) return;
+		setUploading(true);
+		try {
+			await pb.send('/api/admin/products/upload', { method: 'POST', body: { id: productId, file } });
+			after?.();
+			load();
+		} catch (err) {
+			console.error(err);
+		} finally {
+			setUploading(false);
+			if (createFileInput.current) createFileInput.current.value = '';
+			if (editFileInput.current) editFileInput.current.value = '';
+		}
+	};
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -47,7 +68,11 @@ const ProductsPage = () => {
 			});
 			const fullUrl = `${window.location.origin}${created.productUrl || `/product/${created.id}`}`;
 			setCreatedLink(fullUrl);
+			const file = createFileInput.current?.files?.[0];
 			setForm({ title: '', price: '', originalPrice: '', image: '', category: '', description: '', sku: '', variations: '' });
+			if (file) {
+				await uploadProductImage(created.id, file);
+			}
 			load();
 		} catch (err) {
 			console.error(err);
@@ -58,10 +83,16 @@ const ProductsPage = () => {
 		try {
 			await pb.collection('products').update(editingProduct.id, {
 				...editForm, price: Number(editForm.price), originalPrice: Number(editForm.originalPrice),
+				image: editForm.image ?? '',
 				variations: JSON.stringify(editForm.variations.split(',').map((v) => v.trim()).filter(Boolean)),
 			});
+			const file = editFileInput.current?.files?.[0];
 			setEditingProduct(null);
-			load();
+			if (file) {
+				await uploadProductImage(editingProduct.id, file);
+			} else {
+				load();
+			}
 		} catch (err) {
 			console.error(err);
 		}
@@ -97,7 +128,17 @@ const ProductsPage = () => {
 					<div className="space-y-3 rounded-2xl border border-border bg-white p-4">
 						<input className={input} placeholder="Title" value={editForm.title || ''} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} />
 						<textarea className={`${input} min-h-20`} placeholder="Description" value={editForm.description || ''} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} />
-						<input className={input} placeholder="Image URL" value={editForm.image || ''} onChange={(e) => setEditForm({ ...editForm, image: e.target.value })} />
+						<div className="space-y-1.5">
+							<div className="flex items-center gap-2">
+								<button type="button" onClick={() => editFileInput.current?.click()} disabled={uploading}
+									className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-xs font-bold hover:bg-secondary disabled:opacity-60">
+									<Upload className="h-3.5 w-3.5" /> {uploading ? 'Enviando…' : 'Enviar imagem do produto'}
+								</button>
+								{editForm.image && <img src={resolveImage(editForm.image)} alt="" className="h-10 w-10 rounded-lg object-cover" />}
+							</div>
+							<input ref={editFileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" />
+							<input className={input} placeholder="Image URL (opcional se enviou arquivo)" value={editForm.image || ''} onChange={(e) => setEditForm({ ...editForm, image: e.target.value })} />
+						</div>
 						<input className={input} placeholder="Variations (comma-separated, e.g. Preta, Marrom, Bege)" value={editForm.variations || ''} onChange={(e) => setEditForm({ ...editForm, variations: e.target.value })} />
 						<div className="grid grid-cols-2 gap-3">
 							<input className={input} type="number" placeholder="Price" value={editForm.price || ''} onChange={(e) => setEditForm({ ...editForm, price: e.target.value })} />
@@ -128,7 +169,17 @@ const ProductsPage = () => {
 					<h3 className="flex items-center gap-2 text-sm font-bold"><Plus className="h-4 w-4" /> Create New Product</h3>
 					<input className={input} placeholder="Product title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
 					<textarea className={`${input} min-h-16`} placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-					<input className={input} placeholder="Image URL" value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} />
+					<div className="space-y-1.5">
+						<div className="flex items-center gap-2">
+							<button type="button" onClick={() => createFileInput.current?.click()} disabled={uploading}
+								className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-xs font-bold hover:bg-secondary disabled:opacity-60">
+								<ImageIcon className="h-3.5 w-3.5" /> {uploading ? 'Enviando…' : 'Enviar imagem do produto'}
+							</button>
+							{form.image && <img src={resolveImage(form.image)} alt="" className="h-10 w-10 rounded-lg object-cover" />}
+						</div>
+						<input ref={createFileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" />
+						<input className={input} placeholder="Image URL (opcional se enviou arquivo)" value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} />
+					</div>
 					<input className={input} placeholder="Variations (comma-separated, e.g. 15, 16, 17)" value={form.variations} onChange={(e) => setForm({ ...form, variations: e.target.value })} />
 					<div className="grid grid-cols-2 gap-3">
 						<input className={input} type="number" placeholder="Price" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />

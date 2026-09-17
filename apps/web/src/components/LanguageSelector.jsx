@@ -14,7 +14,7 @@ const LanguageSelector = () => {
 
   const changeLang = (code) => {
     i18n.changeLanguage(code);
-    localStorage.setItem('shopee-lang', code);
+    localStorage.setItem('temu-lang', code);
   };
 
   return (

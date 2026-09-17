@@ -68,7 +68,7 @@ const WithdrawalsPage = () => {
 	return (
 		<AppShell title={t("withdrawals.title")}>
 			<Helmet>
-				<title>{t("withdrawals.title")} — Shopee</title>
+				<title>{t("withdrawals.title")} — Temu</title>
 				<meta name="description" content="Solicite saques e veja o histórico de levantamentos." />
 			</Helmet>
 			<div className="space-y-3 p-3">

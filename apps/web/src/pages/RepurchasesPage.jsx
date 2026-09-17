@@ -24,7 +24,7 @@ const RepurchasesPage = () => {
 	return (
 		<AppShell title={t("repurchases.title")}>
 			<Helmet>
-				<title>{t("repurchases.title")} — Shopee</title>
+				<title>{t("repurchases.title")} — Temu</title>
 				<meta name="description" content="Veja todo o histórico de recompras e atualizações da carteira." />
 			</Helmet>
 			{loading ? (

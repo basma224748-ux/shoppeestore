@@ -23,7 +23,7 @@ const crc16ccitt = (payload) => {
  * @param {string} [opts.txid]        — default "***" (static QR)
  * @returns {string} the full EMV payload string
  */
-export const buildPixPayload = ({ key, amount, merchantName = 'SHOPEE STORE', merchantCity = 'BRASIL', txid = '***' }) => {
+export const buildPixPayload = ({ key, amount, merchantName = 'TEMU STORE', merchantCity = 'BRASIL', txid = '***' }) => {
     const cleanKey = String(key || '').trim();
     if (!cleanKey) return '';
 

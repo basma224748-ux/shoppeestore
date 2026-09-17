@@ -22,7 +22,7 @@ const CustomerCarePage = () => {
 	return (
 		<AppShell title={t("care.title")}>
 			<Helmet>
-				<title>{t("care.title")} — Shopee</title>
+				<title>{t("care.title")} — Temu</title>
 				<meta name="description" content="Entre em contato com o suporte para obter ajuda." />
 			</Helmet>
 			<div className="p-3">

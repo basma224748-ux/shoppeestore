@@ -98,7 +98,7 @@ const ProfilePage = () => {
     return (
         <AppShell title={t("profile.title")}>
             <Helmet>
-                <title>{t("profile.title")} — Shopee</title>
+                <title>{t("profile.title")} — Temu</title>
                 <meta name="description" content={t("profile.title")} />
             </Helmet>
             <div className="space-y-3 p-3">
@@ -176,7 +176,7 @@ const ProfilePage = () => {
 
                 {/* Invite Code */}
                 <div className="rounded-2xl border border-border bg-white p-3.5 text-sm">
-                    {t("profile.inviteFriend")} <span className="font-bold text-primary">{user?.inviteCode || 'SHOPE2026'}</span>
+                    {t("profile.inviteFriend")} <span className="font-bold text-primary">{user?.inviteCode || 'TEMU2026'}</span>
                 </div>
 
                 {/* Password Change */}

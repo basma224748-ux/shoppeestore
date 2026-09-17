@@ -26,7 +26,7 @@ const FavoritesPage = () => {
     return (
         <AppShell title="Favoritos">
             <Helmet>
-                <title>Favoritos — Shopee</title>
+                <title>Favoritos — Temu</title>
                 <meta name="description" content="Seus produtos favoritos" />
             </Helmet>
             <div className="space-y-3 p-3">

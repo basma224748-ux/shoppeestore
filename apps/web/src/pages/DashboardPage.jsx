@@ -51,7 +51,7 @@ const DashboardPage = () => {
 	return (
 		<AppShell title={t("dashboard.title")}>
 			<Helmet>
-				<title>Painel — Shopee</title>
+				<title>Painel — Temu</title>
 				<meta name="description" content={t("dashboard.title")} />
 			</Helmet>
 			<div className="space-y-3 p-3">

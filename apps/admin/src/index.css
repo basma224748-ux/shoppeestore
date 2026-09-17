@@ -17,25 +17,25 @@ body {
     --card-foreground: 220 14% 12%;
     --popover: 0 0% 100%;
     --popover-foreground: 220 14% 12%;
-    --primary: 14 90% 53%;
+    --primary: 28 99% 49%;
     --primary-foreground: 0 0% 100%;
     --secondary: 20 100% 96%;
     --secondary-foreground: 14 80% 40%;
     --muted: 220 14% 96%;
     --muted-foreground: 220 8% 46%;
-    --accent: 14 90% 53%;
+    --accent: 28 99% 49%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
     --border: 220 13% 91%;
     --input: 220 13% 88%;
-    --ring: 14 90% 53%;
+    --ring: 28 99% 49%;
     --radius: 0.85rem;
   }
 }
 
 .brand-gradient {
-  background: linear-gradient(97deg, hsl(14 90% 53%), hsl(1 84% 55%));
+  background: linear-gradient(97deg, hsl(28 100% 53%), hsl(15 96% 48%));
 }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }

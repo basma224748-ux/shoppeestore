@@ -1374,8 +1374,32 @@ routerAdd("GET", "/api/admin/products", function(e) {
             active: r.getBool("active"),
             created: r.getString("created"),
         };
+
     });
     return e.json(200, { items: safe, totalItems: safe.length });
+});
+
+// ─── Admin: Upload product image file (multipart) ───
+// Body: id, file=<binary>. Stores the file on the product record and writes the
+// derived /api/files/... URL into the image text field that the whole app reads.
+routerAdd("POST", "/api/admin/products/upload", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    e.request.parseMultipartForm(32 << 20);
+    var form = e.request.multipartForm;
+    if (!form) throw new BadRequestError("multipart/form-data body required");
+    var id = (form.value && form.value.id && form.value.id[0]) ? String(form.value.id[0]) : "";
+    var fh = (form.file && form.file.file && form.file.file[0]) ? form.file.file[0] : null;
+    if (!id) throw new BadRequestError("Product ID required");
+    if (!fh) throw new BadRequestError("file field required");
+    var rec = $app.findRecordById("products", id);
+    rec.set("imageFile", $filesystem.fileFromMultipart(fh));
+    $app.save(rec);
+    var fname = rec.getString("imageFile");
+    if (!fname) throw new BadRequestError("Upload failed");
+    var url = "/api/files/products/" + rec.id + "/" + fname;
+    rec.set("image", url);
+    $app.saveNoValidate(rec);
+    return e.json(200, { id: rec.id, url: url, title: rec.getString("title") });
 });
 
 // ─── Admin: Create product ───
@@ -1548,4 +1572,190 @@ routerAdd("POST", "/api/admin/toggle-user-withdrawals", function(e) {
     target.set("withdrawalsEnabled", newVal);
     $app.saveNoValidate(target);
     return e.json(200, { id: target.id, withdrawalsEnabled: newVal });
+});
+
+// Shared recipe (duplicated per handler because the JSVM does not expose
+// file-level declarations to route callbacks):
+//   e.request.parseMultipartForm(32<<20) -> e.request.multipartForm.file[name][0]
+//   $filesystem.fileFromMultipart(fh)   -> rec.set(fileField, file)
+
+// ─── Admin: Upload banner artwork file (multipart) ───
+// Fields: id, slot=desktop|mobile, file=<binary>. Stores the file on the banner
+// record and writes the derived /api/files/... URL into imageDesktop/imageMobile.
+routerAdd("POST", "/api/admin/banners/upload", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    e.request.parseMultipartForm(32 << 20);
+    var form = e.request.multipartForm;
+    if (!form) throw new BadRequestError("multipart/form-data body required");
+    var id = (form.value && form.value.id && form.value.id[0]) ? String(form.value.id[0]) : "";
+    var slot = (form.value && form.value.slot && form.value.slot[0]) ? String(form.value.slot[0]) : "";
+    var fh = (form.file && form.file.file && form.file.file[0]) ? form.file.file[0] : null;
+    if (!id) throw new BadRequestError("Banner ID required");
+    if (slot !== "desktop" && slot !== "mobile") throw new BadRequestError("slot must be desktop or mobile");
+    if (!fh) throw new BadRequestError("file field required");
+    var rec = $app.findRecordById("hero_banners", id);
+    rec.set("image" + (slot === "desktop" ? "Desktop" : "Mobile") + "File", $filesystem.fileFromMultipart(fh));
+    $app.save(rec);
+    var fname = rec.getString("image" + (slot === "desktop" ? "Desktop" : "Mobile") + "File");
+    if (!fname) throw new BadRequestError("Upload failed");
+    var url = "/api/files/hero_banners/" + rec.id + "/" + fname;
+    rec.set(slot === "desktop" ? "imageDesktop" : "imageMobile", url);
+    $app.saveNoValidate(rec);
+    return e.json(200, {
+        id: rec.id, slot: slot, url: url,
+        offer: rec.getString("offer"), title: rec.getString("title"),
+    });
+});
+// ─── Public: Hero banner slides ───
+routerAdd("GET", "/api/banners", function(e) {
+    var items = [];
+    try {
+        var rows = $app.findRecordsByFilter("hero_banners", "active = true", "sortOrder,-created", 30);
+        items = rows.map(function(r) {
+            return {
+                id: r.id,
+                offer: r.getString("offer"),
+                title: r.getString("title"),
+                subtitle: r.getString("subtitle"),
+                imageDesktop: r.getString("imageDesktop"),
+                imageMobile: r.getString("imageMobile"),
+                sortOrder: r.getFloat("sortOrder"),
+                active: r.getBool("active"),
+                created: r.getString("created"),
+                updated: r.getString("updated"),
+            };
+        });
+    } catch (ex) { items = []; }
+
+    // Never render an empty hero: fall back to the shipped slides when the
+    // admin has not configured (or has paused) everything.
+    if (items.length === 0) {
+        items = [
+            { id: "default-1", offer: "90%", title: "Compre inteligente, viva melhor", subtitle: "Ofertas incríveis · Alta qualidade · Envio global", sortOrder: 1, active: true },
+            { id: "default-2", offer: "70%", title: "Ofertas do dia com preço de atacado", subtitle: "Milhares de produtos novos todos os dias", sortOrder: 2, active: true },
+            { id: "default-3", offer: "50%", title: "Frete grátis em itens selecionados", subtitle: "Entrega rápida para todo o Brasil", sortOrder: 3, active: true },
+        ];
+    }
+    return e.json(200, { items: items, totalItems: items.length });
+});
+
+// ─── Admin: List hero banners (including paused ones) ───
+// Accepts http(s) URLs, protocol-relative URLs and root-relative paths.
+// NOTE: the JSVM does not expose file-level declarations to route callbacks,
+// so bannerArtOk is redeclared inside every handler that needs it.
+
+routerAdd("GET", "/api/admin/banners", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var items = [];
+    try {
+        var rows = $app.findRecordsByFilter("hero_banners", "", "sortOrder,-created", 30);
+        items = rows.map(function(r) {
+            return {
+                id: r.id,
+                offer: r.getString("offer"),
+                title: r.getString("title"),
+                subtitle: r.getString("subtitle"),
+                imageDesktop: r.getString("imageDesktop"),
+                imageMobile: r.getString("imageMobile"),
+                sortOrder: r.getFloat("sortOrder"),
+                active: r.getBool("active"),
+                created: r.getString("created"),
+                updated: r.getString("updated"),
+            };
+        });
+    } catch (ex) { items = []; }
+    return e.json(200, { items: items, totalItems: items.length });
+});
+
+// ─── Admin: Create hero banner ───
+routerAdd("POST", "/api/admin/banners", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var body = e.requestInfo().body;
+    var offer = String(body.offer === undefined || body.offer === null ? "" : body.offer)
+        .replace(/\s+/g, "").replace(/[^0-9.,%]/g, "").replace(/[.,]+$/, "").replace(/%+$/, "");
+    var title = String(body.title || "").trim();
+    var subtitle = String(body.subtitle || "").trim();
+    if (!offer) throw new BadRequestError("Offer percentage required");
+    if (!title) throw new BadRequestError("Headline required");
+    var bannerArtOk = function(v) {
+        var s = String(v === undefined || v === null ? "" : v).trim();
+        if (!s) return "";
+        if (s.length > 2000) throw new BadRequestError("Image URL too long (max 2000)");
+        if (/^(javascript|vbscript|data):/i.test(s)) throw new BadRequestError("Image URL scheme not allowed");
+        if (!/^(https?:\/\/|\/\/|\/)/i.test(s)) throw new BadRequestError("Image must be an http(s) URL or a /path");
+        return s;
+    };
+
+    var nextOrder = 1;
+    try {
+        var last = $app.findRecordsByFilter("hero_banners", "", "-sortOrder", 1);
+        if (last.length > 0) nextOrder = (Number(last[0].get("sortOrder")) || 0) + 1;
+    } catch (ex) { /* noop */ }
+
+    var rec = new Record($app.findCollectionByNameOrId("hero_banners"));
+    rec.set("offer", offer + "%");
+    rec.set("title", title);
+    rec.set("subtitle", subtitle);
+    rec.set("imageDesktop", bannerArtOk(body.imageDesktop));
+    rec.set("imageMobile", bannerArtOk(body.imageMobile));
+    rec.set("sortOrder", body.sortOrder === undefined ? nextOrder : Number(body.sortOrder) || nextOrder);
+    rec.set("active", body.active === undefined ? true : !!body.active);
+    $app.saveNoValidate(rec);
+    return e.json(200, {
+        id: rec.id, offer: rec.getString("offer"), title: rec.getString("title"),
+        subtitle: rec.getString("subtitle"), imageDesktop: rec.getString("imageDesktop"),
+        imageMobile: rec.getString("imageMobile"),
+        sortOrder: rec.getFloat("sortOrder"), active: rec.getBool("active"),
+    });
+});
+
+// ─── Admin: Update hero banner ───
+routerAdd("POST", "/api/admin/banners/update", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var body = e.requestInfo().body;
+    var id = String(body.id || "");
+    if (!id) throw new BadRequestError("Banner ID required");
+    var rec = $app.findRecordById("hero_banners", id);
+    var bannerArtOk = function(v) {
+        var s = String(v === undefined || v === null ? "" : v).trim();
+        if (!s) return "";
+        if (s.length > 2000) throw new BadRequestError("Image URL too long (max 2000)");
+        if (/^(javascript|vbscript|data):/i.test(s)) throw new BadRequestError("Image URL scheme not allowed");
+        if (!/^(https?:\/\/|\/\/|\/)/i.test(s)) throw new BadRequestError("Image must be an http(s) URL or a /path");
+        return s;
+    };
+
+    if (body.offer !== undefined) {
+        var offer = String(body.offer === null ? "" : body.offer)
+            .replace(/\s+/g, "").replace(/[^0-9.,%]/g, "").replace(/[.,]+$/, "").replace(/%+$/, "");
+        if (!offer) throw new BadRequestError("Offer percentage required");
+        rec.set("offer", offer + "%");
+    }
+    if (body.title !== undefined) {
+        var title = String(body.title || "").trim();
+        if (!title) throw new BadRequestError("Headline required");
+        rec.set("title", title);
+    }
+    if (body.subtitle !== undefined) rec.set("subtitle", String(body.subtitle || "").trim());
+    if (body.imageDesktop !== undefined) rec.set("imageDesktop", bannerArtOk(body.imageDesktop));
+    if (body.imageMobile !== undefined) rec.set("imageMobile", bannerArtOk(body.imageMobile));
+    if (body.sortOrder !== undefined) rec.set("sortOrder", Number(body.sortOrder) || 0);
+    if (body.active !== undefined) rec.set("active", !!body.active);
+
+    $app.saveNoValidate(rec);
+    return e.json(200, {
+        id: rec.id, offer: rec.getString("offer"), title: rec.getString("title"),
+        subtitle: rec.getString("subtitle"), imageDesktop: rec.getString("imageDesktop"),
+        imageMobile: rec.getString("imageMobile"),
+        sortOrder: rec.getFloat("sortOrder"), active: rec.getBool("active"),
+    });
+});
+
+// ─── Admin: Delete hero banner ───
+routerAdd("POST", "/api/admin/banners/delete", function(e) {
+    if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
+    var id = String(e.requestInfo().body.id || "");
+    if (!id) throw new BadRequestError("Banner ID required");
+    $app.delete($app.findRecordById("hero_banners", id));
+    return e.json(200, { message: "Banner deleted" });
 });

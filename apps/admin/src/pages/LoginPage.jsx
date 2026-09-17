@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { ShieldCheck } from 'lucide-react';
+import TemuLogo from '@/components/TemuLogo';
 
 const LoginPage = () => {
 	const { login, verifyAdminLogin } = useAuth();
@@ -49,9 +50,9 @@ const LoginPage = () => {
 		<div className="min-h-screen bg-[#fffaf7]">
 			<div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
 				<div className="mb-8 flex items-center gap-3">
-					<span className="grid h-12 w-12 place-items-center rounded-xl brand-gradient text-xl font-black text-white">S</span>
+					<TemuLogo size={48} />
 					<div>
-						<p className="text-xl font-extrabold">ShopMarket</p>
+						<p className="text-xl font-extrabold">Temu</p>
 						<p className="text-xs text-muted-foreground">Admin Panel</p>
 					</div>
 				</div>

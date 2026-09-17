@@ -54,7 +54,7 @@ const CheckoutPage = () => {
     return (
         <AppShell title={t("checkout.title")}>
             <Helmet>
-                <title>{t("checkout.title")} — Shopee</title>
+                <title>{t("checkout.title")} — Temu</title>
                 <meta name="description" content="Confirme os itens e pague com o saldo da sua carteira digital." />
             </Helmet>
             <div className="space-y-3 p-3">

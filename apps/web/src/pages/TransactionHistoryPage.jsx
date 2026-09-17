@@ -43,7 +43,7 @@ const TransactionHistoryPage = () => {
 	return (
 		<AppShell title="Histórico de Transações">
 			<Helmet>
-				<title>Histórico de Transações — Shopee</title>
+				<title>Histórico de Transações — Temu</title>
 				<meta name="description" content="Veja todas as suas transações, incluindo compras, alterações de saldo e saques." />
 			</Helmet>
 			<div className="space-y-3 p-3">

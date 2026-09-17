@@ -8,6 +8,7 @@ import ClientsPage from '@/pages/ClientsPage';
 import ProductsPage from '@/pages/ProductsPage';
 import ProductManagerPage from '@/pages/ProductManagerPage';
 import CategoriesPage from '@/pages/CategoriesPage';
+import BannersPage from '@/pages/BannersPage';
 import PurchasesPage from '@/pages/PurchasesPage';
 import RepurchasesPage from '@/pages/RepurchasesPage';
 import WithdrawalsPage from '@/pages/WithdrawalsPage';
@@ -35,6 +36,7 @@ function App() {
 					<Route path="/products" element={<ProtectedRoute><ProductsPage /></ProtectedRoute>} />
 					<Route path="/product-manager" element={<ProtectedRoute><ProductManagerPage /></ProtectedRoute>} />
 					<Route path="/categories" element={<ProtectedRoute><CategoriesPage /></ProtectedRoute>} />
+					<Route path="/banners" element={<ProtectedRoute><BannersPage /></ProtectedRoute>} />
 					<Route path="/purchases" element={<ProtectedRoute><PurchasesPage /></ProtectedRoute>} />
 					<Route path="/repurchases" element={<ProtectedRoute><RepurchasesPage /></ProtectedRoute>} />
 					<Route path="/withdrawals" element={<ProtectedRoute><WithdrawalsPage /></ProtectedRoute>} />

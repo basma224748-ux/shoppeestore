@@ -49,7 +49,7 @@ const OrdersPage = () => {
     return (
         <AppShell title={t("orders.title")}>
             <Helmet>
-                <title>{t("orders.title")} — Shopee</title>
+                <title>{t("orders.title")} — Temu</title>
                 <meta name="description" content="Acompanhe o status dos seus pedidos, recompre itens e veja o histórico de compras." />
             </Helmet>
             <div className="no-scrollbar flex gap-4 overflow-x-auto border-b border-border px-4 py-3 text-sm">

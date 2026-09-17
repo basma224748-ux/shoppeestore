@@ -67,7 +67,7 @@ const DepositsPage = () => {
     return (
         <AppShell title="Depositar">
             <Helmet>
-                <title>Depositar — Shopee</title>
+                <title>Depositar — Temu</title>
                 <meta name="description" content="Deposite usando Bybit Pay / Wallet e veja o histórico." />
             </Helmet>
             <div className="space-y-3 p-3">

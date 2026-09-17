@@ -13,7 +13,7 @@ const CartPage = () => {
     return (
         <AppShell title="Carrinho">
             <Helmet>
-                <title>Carrinho — Shopee Marketplace</title>
+                <title>Carrinho — Temu Marketplace</title>
                 <meta name="description" content="Revise os itens do seu carrinho e finalize a compra com pagamento pela carteira." />
             </Helmet>
             {items.length === 0 ? (
