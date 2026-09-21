@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import pb from '@/lib/pocketbaseClient';
 import AdminLayout from '@/components/AdminLayout';
 import { money, formatDate } from '@/lib/utils';
-import { Search, WalletCards, X } from 'lucide-react';
+import { Search, WalletCards, X, TrendingDown } from 'lucide-react';
+
+const MAX_BALANCE_DECREASE = 10000;
 
 const BalancePage = () => {
 	const [users, setUsers] = useState([]);
@@ -31,8 +33,11 @@ const BalancePage = () => {
 	const submit = async (e) => {
 		e.preventDefault();
 		if (!modal) return;
-		const change = Number(form.amount);
-		if (!Number.isFinite(change) || change === 0) return;
+		const raw = Number(form.amount);
+		if (!Number.isFinite(raw) || raw === 0) return;
+		// Direction comes from the button; accept typed negatives like -80 as 80.
+		const amt = Math.abs(raw);
+		const change = modal.changeType === 'decrease' ? -amt : amt;
 		try {
 			await pb.send('/api/admin/balance', {
 				method: 'POST',
@@ -44,6 +49,13 @@ const BalancePage = () => {
 			console.error(err);
 		}
 	};
+
+	const previewChange = modal
+		? (modal.changeType === 'decrease' ? -1 : 1) * Math.abs(Number(form.amount || 0))
+		: 0;
+	const previewNext = modal ? Number(modal.balance || 0) + previewChange : 0;
+	const overDecrease = modal?.changeType === 'decrease'
+		&& (Math.abs(Number(form.amount)) > MAX_BALANCE_DECREASE || previewNext < 0);
 
 	const filtered = users.filter((u) => {
 		const q = search.toLowerCase();
@@ -105,11 +117,21 @@ const BalancePage = () => {
 						<div className="mt-4 rounded-xl bg-muted p-3 text-xs">
 							<p>Customer: {modal.username || modal.email}</p>
 							<p>Previous Balance: {money(modal.balance)}</p>
-							<p>Change: {modal.changeType === 'increase' ? '+' : '-'}{money(form.amount || 0)}</p>
-							<p className="font-bold text-primary">New Balance: {money(modal.balance + (modal.changeType === 'increase' ? 1 : -1) * Number(form.amount || 0))}</p>
+							<p>Change: {previewChange >= 0 ? '+' : ''}{money(previewChange)}</p>
+							<p className={`font-bold ${previewNext < 0 ? 'text-red-500' : 'text-primary'}`}>New Balance: {money(previewNext)}</p>
+							{overDecrease && (
+								<p className="mt-1 flex items-center gap-1 font-bold text-red-500">
+									<TrendingDown className="h-3.5 w-3.5" />
+									{Number(form.amount) > MAX_BALANCE_DECREASE
+										? `Maximum decrease is ${money(MAX_BALANCE_DECREASE)}`
+										: 'Amount exceeds current balance'}
+								</p>
+							)}
 						</div>
 						<label className="mt-4 block text-xs font-bold text-muted-foreground">Amount</label>
-						<input autoFocus required type="number" min="0.01" step="0.01"
+						<input autoFocus required type="number" step="0.01"
+							title="Direction is set by the Increase/Decrease button — a minus sign is accepted and ignored"
+							placeholder="0.00"
 							className="mt-2 w-full rounded-xl border border-border px-3 py-2.5 text-sm outline-none focus:border-primary"
 							value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
 						<label className="mt-3 block text-xs font-bold text-muted-foreground">Reason (required)</label>
@@ -117,7 +139,7 @@ const BalancePage = () => {
 							value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
 						<div className="mt-4 flex justify-end gap-2">
 							<button type="button" onClick={() => setModal(null)} className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold">Cancel</button>
-							<button type="submit" className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white">Confirm</button>
+							<button type="submit" disabled={overDecrease} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">Confirm</button>
 						</div>
 					</form>
 				</div>

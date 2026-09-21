@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="500" viewBox="0 0 1920 500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF9432"/>
+      <stop offset="0.5" stop-color="#FB7701"/>
+      <stop offset="1" stop-color="#E85D04"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.12" cy="0.2" r="0.9">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.25"/>
+      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0.9" cy="0.9" r="0.8">
+      <stop offset="0" stop-color="#FFC46B" stop-opacity="0.55"/>
+      <stop offset="0.7" stop-color="#FFC46B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1920" height="500" fill="url(#bg)"/>
+  <rect width="1920" height="500" fill="url(#glow)"/>
+  <rect width="1920" height="500" fill="url(#glow2)"/>
+  <circle cx="1420" cy="90" r="210" fill="#FFFFFF" opacity="0.07"/>
+  <circle cx="1700" cy="420" r="150" fill="#000000" opacity="0.05"/>
+  <path d="M0 380 Q 480 320 960 370 T 1920 350 V500 H0 Z" fill="#FFFFFF" opacity="0.08"/>
+  <path d="M0 420 Q 520 380 1040 415 T 1920 400 V500 H0 Z" fill="#000000" opacity="0.05"/>
+
+  <!-- TEMU lockup -->
+  <g transform="translate(120,150)">
+    <rect x="0" y="0" width="86" height="86" rx="22" fill="#FFFFFF"/>
+    <g fill="#FB7701">
+      <path d="M20 24 L36 16 L43 22 L50 16 L66 24 L60 34 L54 31 L54 52 C54 56 50 58 43 58 C36 58 32 56 32 52 L32 31 L26 34 Z"/>
+      <path d="M25 66 C30 62 37 60 43 60 C49 60 56 62 61 66 C56 70 49 72 43 72 C37 72 30 70 25 66 Z" opacity="0.85"/>
+      <rect x="70" y="30" width="12" height="34" rx="4"/>
+      <circle cx="76" cy="22" r="6"/>
+    </g>
+    <text x="100" y="58" font-family="Arial Black, Arial, sans-serif" font-size="56" font-weight="900" fill="#FFFFFF" letter-spacing="2">TEMU</text>
+    <text x="103" y="86" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#FFF3E4" letter-spacing="4">SHOP SMARTER, LIVE BETTER</text>
+  </g>
+
+  <!-- headline -->
+  <text x="120" y="330" font-family="Arial Black, Arial, sans-serif" font-size="58" font-weight="900" fill="#FFFFFF">Ofertas do dia com preço</text>
+  <text x="120" y="392" font-family="Arial Black, Arial, sans-serif" font-size="58" font-weight="900" fill="#FFFFFF">de atacado</text>
+  <text x="122" y="440" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#FFF3E4">Milhares de produtos novos todos os dias</text>
+
+  <!-- brush badge -->
+  <g transform="translate(1120,90) rotate(-2)">
+    <rect x="-8" y="-8" width="476" height="320" rx="28" fill="#000000"/>
+    <path d="M-20 60 L0 66 L-20 84 Z" fill="#000000"/>
+    <path d="M496 90 L472 98 L496 112 Z" fill="#000000"/>
+    <text x="220" y="52" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="40" font-weight="900" fill="#FFFFFF" letter-spacing="6">ATÉ</text>
+    <text x="220" y="180" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="150" font-weight="900" fill="#FCD34D">70%</text>
+    <text x="220" y="260" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="44" font-weight="900" fill="#FFFFFF" letter-spacing="10">OFF</text>
+  </g>
+
+  <!-- product tiles -->
+  <g transform="translate(1640,120)">
+    <g transform="rotate(-6)"><rect x="0" y="0" width="110" height="110" rx="20" fill="#FFFFFF" opacity="0.92"/><circle cx="55" cy="48" r="26" fill="#FB7701"/><rect x="30" y="82" width="50" height="10" rx="5" fill="#FDBA74"/></g>
+    <g transform="translate(90,40) rotate(5)"><rect x="0" y="0" width="110" height="110" rx="20" fill="#FFFFFF" opacity="0.92"/><rect x="28" y="30" width="54" height="54" rx="10" fill="#0EA5E9"/><path d="M40 66 L52 48 L62 58 L74 40" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+    <g transform="translate(20,140) rotate(4)"><rect x="0" y="0" width="110" height="110" rx="20" fill="#FFFFFF" opacity="0.92"/><path d="M35 40 L55 26 L75 40 L69 84 L41 84 Z" fill="#EF4444"/></g>
+    <g transform="translate(115,170) rotate(-4)"><rect x="0" y="0" width="110" height="110" rx="20" fill="#FFFFFF" opacity="0.92"/><rect x="34" y="28" width="42" height="56" rx="8" fill="#22C55E"/><rect x="30" y="22" width="50" height="14" rx="6" fill="#16A34A"/></g>
+  </g>
+</svg>

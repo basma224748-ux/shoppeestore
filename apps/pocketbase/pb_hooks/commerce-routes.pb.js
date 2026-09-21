@@ -391,6 +391,7 @@ routerAdd("GET", "/api/products", function(e) {
             price: p.getFloat("price"), originalPrice: p.getFloat("originalPrice"),
             image: p.getString("image"), category: cat, active: p.getBool("active"),
             created: p.getString("created"), unitsSold: sold[p.id] || 0,
+            rating: p.getFloat("rating"), reviewsCount: p.getInt("reviewsCount"),
         };
     });
     return e.json(200, { items: result, totalItems: result.length });
@@ -446,6 +447,7 @@ routerAdd("GET", "/api/best-sellers", function(e) {
                 price: p.getFloat("price"), originalPrice: p.getFloat("originalPrice"),
                 image: p.getString("image"), category: cat, active: p.getBool("active"),
                 created: p.getString("created"), unitsSold: sold[p.id] || 0,
+                rating: p.getFloat("rating"), reviewsCount: p.getInt("reviewsCount"),
             };
         })
         .sort(function(a, b) { return b.unitsSold - a.unitsSold; })

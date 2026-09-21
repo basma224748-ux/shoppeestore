@@ -24,7 +24,7 @@ const TopAction = ({ to, icon: Icon, label, badge = 0 }) => (
     </Link>
 );
 
-const AppShell = ({ children, title, showHeader = true }) => {
+const AppShell = ({ children, title, showHeader = true, fluid = false }) => {
     const { pathname } = useLocation();
     const [params] = useSearchParams();
     const { count } = useCart();
@@ -34,6 +34,7 @@ const AppShell = ({ children, title, showHeader = true }) => {
     const { t } = useTranslation();
     const [q, setQ] = useState(params.get('q') || '');
     const isHome = !title;
+    const wide = isHome || fluid;
 
     useEffect(() => {
         setQ(params.get('q') || '');
@@ -129,7 +130,7 @@ const AppShell = ({ children, title, showHeader = true }) => {
                     </header>
                 )}
 
-                <main className={`mx-auto w-full flex-1 pb-24 md:pb-6 ${isHome ? 'max-w-7xl' : 'max-w-2xl'}`}>{children}</main>
+                <main className={`mx-auto w-full flex-1 pb-24 md:pb-6 ${wide ? 'max-w-7xl' : 'max-w-2xl'}`}>{children}</main>
 
                 <nav className="fixed bottom-0 z-30 w-full border-t border-border bg-background md:hidden">
                     <ul className="mx-auto grid max-w-7xl grid-cols-5">

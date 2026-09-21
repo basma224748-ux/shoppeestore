@@ -4,7 +4,8 @@ import path from 'node:path';
 import { readFileSync } from 'node:fs';
 
 const appDir = path.dirname(fileURLToPath(import.meta.url));
-const executable = process.platform === 'win32' ? 'pocketbase.exe' : './pocketbase';
+// Absolute path: modern Node no longer resolves bare executables against cwd on Windows.
+const executable = process.platform === 'win32' ? path.join(appDir, 'pocketbase.exe') : path.join(appDir, 'pocketbase');
 const args = process.argv.slice(2);
 
 // Load .env.production if it exists and no env is already set

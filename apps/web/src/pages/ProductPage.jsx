@@ -8,6 +8,8 @@ import ProductImage from '@/components/ProductImage';
 import { useCart } from '@/contexts/CartContext';
 import { useFavorites } from '@/contexts/FavoritesContext';
 import { toast } from '@/hooks/use-toast';
+import { fetchReviews } from '@/lib/reviewsClient';
+import ReviewsSection from '@/components/ReviewsSection';
 
 const ProductPage = () => {
     const { id } = useParams();
@@ -20,6 +22,7 @@ const ProductPage = () => {
     const [unitsSold, setUnitsSold] = useState(0);
     const [variations, setVariations] = useState([]);
     const [selectedVariation, setSelectedVariation] = useState('');
+    const [reviews, setReviews] = useState([]);
     const liked = isFavorite(id);
 
     const onHeart = async () => {
@@ -65,6 +68,8 @@ const ProductPage = () => {
                     setError(true);
                 }
             }
+            // Reviews are independent of product lookup (works for slug or id)
+            fetchReviews(id).then((r) => setReviews(r.items || [])).catch(() => setReviews([]));
         };
         load();
     }, [id]);
@@ -73,11 +78,12 @@ const ProductPage = () => {
     if (!product) return <AppShell title="Detalhes do Produto"><div className="m-4 h-72 animate-pulse rounded-2xl bg-muted" /></AppShell>;
 
     return (
-        <AppShell title="Detalhes do Produto">
+        <AppShell title="Detalhes do Produto" fluid>
             <Helmet>
                 <title>{`${product.title} — Temu Marketplace`}</title>
                 <meta name="description" content={`Compre ${product.title} por ${money(product.price)} com entrega rápida.`} />
             </Helmet>
+            <div className="mx-auto w-full max-w-5xl">
             <ProductImage src={product.image} alt={product.title} className="aspect-square w-full object-cover" />
             <div className="space-y-3 p-4">
                 <p className="text-sm leading-snug">{product.title}</p>
@@ -112,8 +118,9 @@ const ProductPage = () => {
                     </div>
                 )}
                 <p className="text-xs leading-relaxed text-muted-foreground">{product.description}</p>
+                <ReviewsSection reviews={reviews} rating={product.rating} />
 
-                <div className="flex items-center gap-3 border-t border-border pt-4">
+                <div className="sticky bottom-2 z-10 -mx-4 flex items-center gap-3 border-y border-border bg-background px-4 py-3">
                     <span className="text-sm font-semibold">Qtd.</span>
                     <div className="flex items-center rounded-lg border border-border">
                         <button onClick={() => setQty((q) => Math.max(1, q - 1))} className="px-3 py-2"><Minus className="h-3.5 w-3.5" /></button>
@@ -139,7 +146,7 @@ const ProductPage = () => {
                 </div>
             </div>
 
-            <div className="fixed bottom-[56px] z-20 w-full max-w-md border-t border-border bg-background p-3">
+            <div className="fixed bottom-[56px] left-1/2 z-20 w-full max-w-md -translate-x-1/2 border-t border-border bg-background p-3 md:bottom-6 md:left-auto md:right-6 md:translate-x-0 md:rounded-2xl md:border md:shadow-xl">
                 <div className="flex gap-2">
                     <button
                         onClick={() => { add(product, qty, selectedVariation); toast({ title: 'Adicionado ao carrinho' }); }}
@@ -154,6 +161,7 @@ const ProductPage = () => {
                         Comprar
                     </button>
                 </div>
+            </div>
             </div>
         </AppShell>
     );
