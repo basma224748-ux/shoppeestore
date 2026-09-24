@@ -369,7 +369,7 @@ routerAdd("POST", "/api/points/redeem", function(e) {
 
 // ─── Public: List products (bypasses broken collection listRule) ───
 routerAdd("GET", "/api/products", function(e) {
-    var products = $app.findRecordsByFilter("products", "active = true", "-created", 500);
+    var products = $app.findRecordsByFilter("products", "active = true", "created", 500);
     var sold = {};
     try {
         var orders = $app.findRecordsByFilter("orders", "", "", 10000);
@@ -433,7 +433,7 @@ routerAdd("GET", "/api/best-sellers", function(e) {
         var qty = Number(o.get("qty")) || 0;
         sold[pid] = (sold[pid] || 0) + (qty > 0 ? qty : 1);
     });
-    var products = $app.findRecordsByFilter("products", "active = true", "-created", 500);
+    var products = $app.findRecordsByFilter("products", "active = true", "created", 500);
     var categories = [];
     try { categories = $app.findRecordsByFilter("categories", "", "name", 50); } catch(ex) { /* noop */ }
     var catMap = {};
