@@ -117,10 +117,25 @@ const ProductPage = () => {
                         </div>
                     </div>
                 )}
+                {/* Buy actions above the description — always in flow, never overlapping content */}
+                <div className="flex gap-2 pt-1">
+                    <button
+                        onClick={() => { add(product, qty, selectedVariation); toast({ title: 'Adicionado ao carrinho' }); }}
+                        className="min-h-[48px] flex-1 rounded-xl border border-primary text-sm font-semibold text-primary active:scale-[0.98]"
+                    >
+                        Adicionar ao carrinho
+                    </button>
+                    <button
+                        onClick={() => navigate('/checkout', { state: { productId: product.id, qty, variation: selectedVariation } })}
+                        className="min-h-[48px] flex-1 rounded-xl brand-gradient text-sm font-bold text-white active:scale-[0.98]"
+                    >
+                        Comprar
+                    </button>
+                </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">{product.description}</p>
                 <ReviewsSection reviews={reviews} rating={product.rating} />
 
-                <div className="sticky bottom-2 z-10 -mx-4 flex items-center gap-3 border-y border-border bg-background px-4 py-3">
+                <div className="flex items-center gap-3 border-y border-border py-3">
                     <span className="text-sm font-semibold">Qtd.</span>
                     <div className="flex items-center rounded-lg border border-border">
                         <button onClick={() => setQty((q) => Math.max(1, q - 1))} className="px-3 py-2"><Minus className="h-3.5 w-3.5" /></button>
@@ -146,22 +161,6 @@ const ProductPage = () => {
                 </div>
             </div>
 
-            <div className="fixed bottom-[56px] left-1/2 z-20 w-full max-w-md -translate-x-1/2 border-t border-border bg-background p-3 md:bottom-6 md:left-auto md:right-6 md:translate-x-0 md:rounded-2xl md:border md:shadow-xl">
-                <div className="flex gap-2">
-                    <button
-                        onClick={() => { add(product, qty, selectedVariation); toast({ title: 'Adicionado ao carrinho' }); }}
-                        className="min-h-[48px] flex-1 rounded-xl border border-primary text-sm font-semibold text-primary active:scale-[0.98]"
-                    >
-                        Adicionar ao carrinho
-                    </button>
-                    <button
-                        onClick={() => navigate('/checkout', { state: { productId: product.id, qty, variation: selectedVariation } })}
-                        className="min-h-[48px] flex-1 rounded-xl brand-gradient text-sm font-bold text-white active:scale-[0.98]"
-                    >
-                        Comprar
-                    </button>
-                </div>
-            </div>
             </div>
         </AppShell>
     );

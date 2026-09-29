@@ -2,9 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import pb from '@/lib/pocketbaseClient';
 import AdminLayout from '@/components/AdminLayout';
 import { money, formatDate } from '@/lib/utils';
-import { Search, WalletCards, X, TrendingDown } from 'lucide-react';
-
-const MAX_BALANCE_DECREASE = 10000;
+import { Search, X, TrendingDown } from 'lucide-react';
 
 const BalancePage = () => {
 	const [users, setUsers] = useState([]);
@@ -12,6 +10,7 @@ const BalancePage = () => {
 	const [search, setSearch] = useState('');
 	const [modal, setModal] = useState(null);
 	const [form, setForm] = useState({ amount: '', reason: '' });
+	const [modalError, setModalError] = useState('');
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -46,7 +45,7 @@ const BalancePage = () => {
 			setModal(null);
 			load();
 		} catch (err) {
-			console.error(err);
+			setModalError(err?.message || 'Failed to update balance');
 		}
 	};
 
@@ -54,8 +53,7 @@ const BalancePage = () => {
 		? (modal.changeType === 'decrease' ? -1 : 1) * Math.abs(Number(form.amount || 0))
 		: 0;
 	const previewNext = modal ? Number(modal.balance || 0) + previewChange : 0;
-	const overDecrease = modal?.changeType === 'decrease'
-		&& (Math.abs(Number(form.amount)) > MAX_BALANCE_DECREASE || previewNext < 0);
+	const overDecrease = modal?.changeType === 'decrease' && previewNext < 0;
 
 	const filtered = users.filter((u) => {
 		const q = search.toLowerCase();
@@ -90,10 +88,10 @@ const BalancePage = () => {
 									<p className="text-xs text-muted-foreground">Balance: {money(u.balance)} · Vault: {money(u.vault)}</p>
 								</div>
 								<div className="flex shrink-0 gap-1">
-									<button onClick={() => { setModal({ ...u, changeType: 'increase' }); setForm({ amount: '', reason: '' }); }}
-										className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-600">Increase</button>
-									<button onClick={() => { setModal({ ...u, changeType: 'decrease' }); setForm({ amount: '', reason: '' }); }}
-										className="rounded-lg bg-red-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-600">Decrease</button>
+						<button onClick={() => { setModal({ ...u, changeType: 'increase' }); setForm({ amount: '', reason: '' }); setModalError(''); }}
+							className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-600">Increase</button>
+							<button onClick={() => { setModal({ ...u, changeType: 'decrease' }); setForm({ amount: '', reason: '' }); setModalError(''); }}
+								className="rounded-lg bg-red-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-600">Decrease</button>
 								</div>
 							</div>
 						))}
@@ -122,9 +120,7 @@ const BalancePage = () => {
 							{overDecrease && (
 								<p className="mt-1 flex items-center gap-1 font-bold text-red-500">
 									<TrendingDown className="h-3.5 w-3.5" />
-									{Number(form.amount) > MAX_BALANCE_DECREASE
-										? `Maximum decrease is ${money(MAX_BALANCE_DECREASE)}`
-										: 'Amount exceeds current balance'}
+									Amount exceeds current balance
 								</p>
 							)}
 						</div>
@@ -137,6 +133,7 @@ const BalancePage = () => {
 						<label className="mt-3 block text-xs font-bold text-muted-foreground">Reason (required)</label>
 						<textarea required className="mt-2 min-h-20 w-full rounded-xl border border-border p-3 text-sm outline-none focus:border-primary"
 							value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+						{modalError && <p className="mt-3 text-xs font-bold text-red-500">{modalError}</p>}
 						<div className="mt-4 flex justify-end gap-2">
 							<button type="button" onClick={() => setModal(null)} className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold">Cancel</button>
 							<button type="submit" disabled={overDecrease} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">Confirm</button>

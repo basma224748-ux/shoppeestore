@@ -10,6 +10,7 @@ const ClientsPage = () => {
 	const [loading, setLoading] = useState(true);
 	const [balanceModal, setBalanceModal] = useState(null);
 	const [balanceForm, setBalanceForm] = useState({ amount: '', reason: '' });
+	const [balanceError, setBalanceError] = useState('');
 	const [selectedClient, setSelectedClient] = useState(null);
 	const [clientHistory, setClientHistory] = useState({ transactions: [], orders: [], withdrawals: [], repurchases: [] });
 	const [historyTab, setHistoryTab] = useState('transactions');
@@ -47,17 +48,28 @@ const ClientsPage = () => {
 	const submitValueChange = async (e) => {
 		e.preventDefault();
 		if (!balanceModal) return;
-		const change = Number(balanceForm.amount);
-		if (!Number.isFinite(change) || change === 0) return;
+		const raw = Number(balanceForm.amount);
+		if (!Number.isFinite(raw) || raw === 0) return;
+		// Accept typed negatives as positive magnitude; sign comes from intent.
+		const amt = Math.abs(raw);
+		const current = balanceModal.field === 'balance' ? Number(balanceModal.user.balance || 0) : Number(balanceModal.user.points || 0);
+		const next = current - amt;
+		if (next < 0) {
+			setBalanceError(balanceModal.field === 'balance'
+				? `Amount exceeds current balance (${money(current)})`
+				: `Amount exceeds current points (${current})`);
+			return;
+		}
 		try {
 			await pb.send(`/api/admin/${balanceModal.field}`, {
 				method: 'POST',
-				body: { userId: balanceModal.user.id, change, reason: balanceForm.reason.trim() },
+				body: { userId: balanceModal.user.id, change: -amt, reason: balanceForm.reason.trim() || (balanceModal.field === 'balance' ? 'Balance adjusted by admin' : 'Points adjusted by admin') },
 			});
 			setBalanceModal(null);
+			setBalanceError('');
 			load();
 		} catch (err) {
-			console.error(err);
+			setBalanceError(err?.message || 'Failed to update');
 		}
 	};
 
@@ -140,13 +152,20 @@ const ClientsPage = () => {
 						<form onSubmit={submitValueChange} className="w-full max-w-md rounded-2xl border border-border bg-white p-5 shadow-xl">
 							<div className="flex items-start justify-between">
 								<div>
-									<p className="text-xs font-bold uppercase tracking-wider text-primary">{balanceModal.field === 'balance' ? 'Adjust Balance' : 'Adjust Points'}</p>
+									<p className="text-xs font-bold uppercase tracking-wider text-primary">{balanceModal.field === 'balance' ? 'Decrease Balance' : 'Decrease Points'}</p>
 									<p className="mt-1 text-xs text-muted-foreground">Current: {balanceModal.field === 'balance' ? money(balanceModal.user.balance) : `${balanceModal.user.points} pts`}</p>
 								</div>
-								<button type="button" onClick={() => setBalanceModal(null)}><X className="h-5 w-5 text-muted-foreground" /></button>
+								<button type="button" onClick={() => { setBalanceModal(null); setBalanceError(''); }}><X className="h-5 w-5 text-muted-foreground" /></button>
 							</div>
-							<label className="mt-4 block text-xs font-bold text-muted-foreground">Amount (negative to decrease)</label>
-							<input autoFocus required type="number" step="0.01" className="mt-2 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-primary" value={balanceForm.amount} onChange={(e) => setBalanceForm({ ...balanceForm, amount: e.target.value })} />
+							<label className="mt-4 block text-xs font-bold text-muted-foreground">Amount to remove (decrease)</label>
+							<input autoFocus required type="number" step="0.01" min="0"
+								title="Type the amount to remove — the customer's total will go down by this much"
+								className="mt-2 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-primary"
+								value={balanceForm.amount} onChange={(e) => { setBalanceForm({ ...balanceForm, amount: e.target.value }); setBalanceError(''); }} />
+							<p className="mt-2 text-xs text-muted-foreground">
+								New value: <span className="font-bold text-foreground">{balanceModal.field === 'balance' ? money(Math.max(0, Number(balanceModal.user.balance || 0) - Math.abs(Number(balanceForm.amount || 0)))) : `${Math.max(0, Number(balanceModal.user.points || 0) - Math.abs(Number(balanceForm.amount || 0)))} pts`}</span>
+							</p>
+							{balanceError && <p className="mt-2 text-xs font-bold text-red-500">{balanceError}</p>}
 							<label className="mt-3 block text-xs font-bold text-muted-foreground">Reason</label>
 							<textarea className="mt-2 min-h-20 w-full rounded-xl border border-border p-3 text-sm outline-none focus:border-primary" value={balanceForm.reason} onChange={(e) => setBalanceForm({ ...balanceForm, reason: e.target.value })} />
 							<div className="mt-4 flex justify-end gap-2">

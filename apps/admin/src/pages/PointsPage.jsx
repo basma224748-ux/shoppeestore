@@ -10,6 +10,7 @@ const PointsPage = () => {
 	const [search, setSearch] = useState('');
 	const [modal, setModal] = useState(null);
 	const [form, setForm] = useState({ amount: '', reason: '' });
+	const [modalError, setModalError] = useState('');
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -31,8 +32,11 @@ const PointsPage = () => {
 	const submit = async (e) => {
 		e.preventDefault();
 		if (!modal) return;
-		const change = Number(form.amount);
-		if (!Number.isFinite(change) || change === 0) return;
+		const raw = Number(form.amount);
+		if (!Number.isFinite(raw) || raw === 0) return;
+		// Direction comes from the button; accept typed negatives like -80 as 80.
+		const amt = Math.abs(raw);
+		const change = modal.changeType === 'decrease' ? -amt : amt;
 		try {
 			await pb.send('/api/admin/points', {
 				method: 'POST',
@@ -41,9 +45,15 @@ const PointsPage = () => {
 			setModal(null);
 			load();
 		} catch (err) {
-			console.error(err);
+			setModalError(err?.message || 'Failed to update points');
 		}
 	};
+
+	const previewChange = modal
+		? (modal.changeType === 'decrease' ? -1 : 1) * Math.abs(Number(form.amount || 0))
+		: 0;
+	const previewNext = modal ? Number(modal.points || 0) + previewChange : 0;
+	const overDecrease = modal?.changeType === 'decrease' && previewNext < 0;
 
 	const filtered = users.filter((u) => {
 		const q = search.toLowerCase();
@@ -71,10 +81,10 @@ const PointsPage = () => {
 									<p className="text-xs text-muted-foreground">{u.points || 0} points</p>
 								</div>
 								<div className="flex shrink-0 gap-1">
-									<button onClick={() => { setModal({ ...u, changeType: 'increase' }); setForm({ amount: '', reason: '' }); }}
-										className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-600">Increase</button>
-									<button onClick={() => { setModal({ ...u, changeType: 'decrease' }); setForm({ amount: '', reason: '' }); }}
-										className="rounded-lg bg-red-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-600">Decrease</button>
+						<button onClick={() => { setModal({ ...u, changeType: 'increase' }); setForm({ amount: '', reason: '' }); setModalError(''); }}
+							className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-600">Increase</button>
+						<button onClick={() => { setModal({ ...u, changeType: 'decrease' }); setForm({ amount: '', reason: '' }); setModalError(''); }}
+							className="rounded-lg bg-red-500 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-600">Decrease</button>
 								</div>
 							</div>
 						))}
@@ -97,19 +107,24 @@ const PointsPage = () => {
 						<div className="mt-4 rounded-xl bg-muted p-3 text-xs">
 							<p>Customer: {modal.username || modal.email}</p>
 							<p>Previous Points: {modal.points || 0}</p>
-							<p>Change: {modal.changeType === 'increase' ? '+' : '-'}{form.amount || 0}</p>
-							<p className="font-bold text-primary">New Points: {(modal.points || 0) + (modal.changeType === 'increase' ? 1 : -1) * Number(form.amount || 0)}</p>
+						<p>Change: {previewChange >= 0 ? '+' : ''}{previewChange}</p>
+						<p className={`font-bold ${previewNext < 0 ? 'text-red-500' : 'text-primary'}`}>New Points: {previewNext}</p>
+						{overDecrease && (
+							<p className="mt-1 font-bold text-red-500">Amount exceeds current points</p>
+						)}
 						</div>
 						<label className="mt-4 block text-xs font-bold text-muted-foreground">Points Amount</label>
-						<input autoFocus required type="number" min="1"
+						<input autoFocus required type="number" step="1"
+							title="Direction is set by the Increase/Decrease button — a minus sign is accepted and ignored"
 							className="mt-2 w-full rounded-xl border border-border px-3 py-2.5 text-sm outline-none focus:border-primary"
 							value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
 						<label className="mt-3 block text-xs font-bold text-muted-foreground">Reason (required)</label>
 						<textarea required className="mt-2 min-h-20 w-full rounded-xl border border-border p-3 text-sm outline-none focus:border-primary"
 							value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+						{modalError && <p className="mt-3 text-xs font-bold text-red-500">{modalError}</p>}
 						<div className="mt-4 flex justify-end gap-2">
 							<button type="button" onClick={() => setModal(null)} className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold">Cancel</button>
-							<button type="submit" className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white">Confirm</button>
+							<button type="submit" disabled={overDecrease} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">Confirm</button>
 						</div>
 					</form>
 				</div>
