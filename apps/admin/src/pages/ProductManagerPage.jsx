@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import pb from '@/lib/pocketbaseClient';
 import AdminLayout from '@/components/AdminLayout';
-import { money, formatDate, resolveImage } from '@/lib/utils';
+import { money, formatDate, resolveImage, productLink } from '@/lib/utils';
 import { Search, ExternalLink, Copy, Check, ArrowUpDown, Eye, Edit, X } from 'lucide-react';
 
 const ProductManagerPage = () => {
@@ -102,9 +102,9 @@ const ProductManagerPage = () => {
 						<div className="mt-4 flex gap-2">
 							<button onClick={() => { setPriceEdit(selectedProduct); setPriceForm({ price: selectedProduct.price, reason: '' }); }}
 								className="rounded-lg border border-border px-3 py-2 text-xs font-bold hover:bg-secondary">Edit Price</button>
-							<button onClick={() => copyLink(`${window.location.origin}${selectedProduct.productUrl || `/product/${selectedProduct.id}`}`)}
+							<button onClick={() => copyLink(productLink(selectedProduct))}
 								className="rounded-lg border border-border px-3 py-2 text-xs font-bold hover:bg-secondary">{copied ? 'Copied' : 'Copy Link'}</button>
-							<button onClick={() => window.open(`${window.location.origin}${selectedProduct.productUrl || `/product/${selectedProduct.id}`}`, '_blank')}
+							<button onClick={() => window.open(productLink(selectedProduct), '_blank')}
 								className="rounded-lg border border-border px-3 py-2 text-xs font-bold hover:bg-secondary">Open Product</button>
 						</div>
 					</div>
@@ -196,7 +196,7 @@ const ProductManagerPage = () => {
 						</div>
 						{filtered.map((p) => {
 							const cat = categories.find((c) => c.id === p.category);
-							const productUrl = `${window.location.origin}${p.productUrl || `/product/${p.id}`}`;
+							const productUrl = productLink(p);
 							return (
 								<div key={p.id} className="flex items-center gap-3 rounded-xl border border-border bg-white p-3 text-sm lg:grid lg:grid-cols-12 lg:gap-2">
 									<div className="flex min-w-0 items-center gap-3 lg:col-span-4">

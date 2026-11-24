@@ -22,6 +22,17 @@ export const resolveImage = (src) => {
 	return src;
 };
 
+// Product links must open the public storefront, not the admin panel, so they are
+// built from this base instead of window.location (which is the admin domain).
+const DEFAULT_STORE_URL = 'https://temubrshop.vercel.app';
+
+export const storeUrl = () => (import.meta.env?.VITE_STORE_URL || DEFAULT_STORE_URL).replace(/\/+$/, '');
+
+export const productLink = (product) => {
+	const path = product?.productUrl || `/product/${product?.id}`;
+	return /^https?:\/\//i.test(path) ? path : `${storeUrl()}${path}`;
+};
+
 export const slugify = (value) =>
 	String(value || 'product')
 		.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')

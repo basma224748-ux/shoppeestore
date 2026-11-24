@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import pb from '@/lib/pocketbaseClient';
 import AdminLayout from '@/components/AdminLayout';
-import { money, formatDate, slugify, resolveImage } from '@/lib/utils';
+import { money, formatDate, slugify, resolveImage, productLink } from '@/lib/utils';
 import { Image as ImageIcon, Package, Plus, ExternalLink, Copy, Check, Upload } from 'lucide-react';
 
 const input = 'w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10';
@@ -66,7 +66,7 @@ const ProductsPage = () => {
 				variations: JSON.stringify(form.variations.split(',').map((v) => v.trim()).filter(Boolean)),
 				slug: s, productUrl: `/product/${s}`,
 			});
-			const fullUrl = `${window.location.origin}${created.productUrl || `/product/${created.id}`}`;
+			const fullUrl = productLink(created);
 			setCreatedLink(fullUrl);
 			const file = createFileInput.current?.files?.[0];
 			setForm({ title: '', price: '', originalPrice: '', image: '', category: '', description: '', sku: '', variations: '' });
@@ -232,7 +232,7 @@ const ProductsPage = () => {
 										className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${p.active ? 'border-emerald-200 text-emerald-700' : 'border-red-200 text-red-700'}`}>
 										{p.active ? 'Active' : 'Inactive'}
 									</button>
-									<button onClick={() => copyLink(`${window.location.origin}${p.productUrl || `/product/${p.id}`}`)}
+									<button onClick={() => copyLink(productLink(p))}
 										className="rounded-lg border border-border px-2 py-1 text-[11px] font-medium hover:bg-secondary">
 										{copied ? 'Copied' : 'Link'}
 									</button>
