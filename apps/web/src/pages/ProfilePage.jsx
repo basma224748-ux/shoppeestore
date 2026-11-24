@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet';
 import { Link, useNavigate } from 'react-router-dom';
-import { Heart, LogOut, RefreshCw, Send, ShieldCheck, Wallet, ShoppingCart, Archive, MessageSquare, ChevronRight, Clock, Key, Landmark, Coins } from 'lucide-react';
+import { Heart, LogOut, RefreshCw, Send, ShieldCheck, Wallet, ShoppingCart, Archive, MessageSquare, ChevronRight, Clock, Key, Landmark } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import AppShell, { money } from '@/components/AppShell';
 import { useAuth } from '@/contexts/AuthContext';
@@ -19,10 +19,6 @@ const ProfilePage = () => {
     const [showPayPwdModal, setShowPayPwdModal] = useState(false);
     const [payPwdForm, setPayPwdForm] = useState({ currentPayPassword: '', newPayPassword: '', confirmPayPassword: '' });
     const [pwdBusy, setPwdBusy] = useState(false);
-    const [redeemPts, setRedeemPts] = useState('');
-    const [redeemBusy, setRedeemBusy] = useState(false);
-    const [pointsRate, setPointsRate] = useState(1);
-    const [pointsStep, setPointsStep] = useState(10);
 
     const load = async () => {
         setRefreshing(true);
@@ -33,29 +29,9 @@ const ProfilePage = () => {
         } finally {
             setRefreshing(false);
         }
-        try {
-            const st = await pb.send('/api/store/status');
-            if (st?.pointsPerReais) setPointsRate(st.pointsPerReais);
-            if (st?.purchasePointsStep) setPointsStep(st.purchasePointsStep);
-        } catch { /* ignore */ }
     };
 
     useEffect(() => { load(); }, []);
-
-    const redeemPoints = async () => {
-        const pts = Number(redeemPts);
-        if (!Number.isFinite(pts) || pts <= 0) { toast({ title: 'Informe uma quantidade de pontos', variant: 'destructive' }); return; }
-        if (pts > (user?.points || 0)) { toast({ title: 'Pontos insuficientes', variant: 'destructive' }); return; }
-        setRedeemBusy(true);
-        try {
-            const res = await pb.send('/api/points/redeem', { method: 'POST', body: { points: pts } });
-            toast({ title: `Resgate feito: +${money(res.redeemedReais)} no saldo (${pts} pts)` });
-            setRedeemPts('');
-            await pb.collection('users').authRefresh();
-        } catch (err) {
-            toast({ title: err?.response?.message || 'Falha ao resgatar pontos', variant: 'destructive' });
-        } finally { setRedeemBusy(false); }
-    };
 
     const changePassword = async (e) => {
         e.preventDefault();
@@ -128,27 +104,6 @@ const ProfilePage = () => {
                             <p className="text-[10px] opacity-80">{t("profile.balanceLabel")}</p>
                             <p className="text-sm font-bold">{money(user?.balance)}</p>
                         </div>
-                    </div>
-                </div>
-
-                {/* Redeem Points */}
-                <div className="rounded-2xl border border-border bg-white p-3.5 text-sm">
-                    <div className="flex items-center gap-2 font-semibold">
-                        <Coins className="h-4 w-4 text-primary" />
-                        <span>Resgatar pontos</span>
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                        Você tem <b>{user?.points || 0}</b> pontos · 1 ponto = {money(pointsRate)} ·
-                        ganhe 1 ponto a cada {money(pointsStep)} em compras
-                    </p>
-                    <div className="mt-2 flex gap-2">
-                        <input value={redeemPts} onChange={(e) => setRedeemPts(e.target.value)} inputMode="numeric"
-                            placeholder="Quantidade de pontos"
-                            className="w-full rounded-xl border border-border px-3 py-2 text-sm outline-none focus:border-primary" />
-                        <button onClick={redeemPoints} disabled={redeemBusy || (user?.points || 0) <= 0}
-                            className="shrink-0 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-60">
-                            {redeemBusy ? '...' : 'Resgatar'}
-                        </button>
                     </div>
                 </div>
 

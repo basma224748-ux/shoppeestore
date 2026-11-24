@@ -9,6 +9,7 @@ const CustomerCarePage = () => {
 	const [loading, setLoading] = useState(true);
 	const [editModal, setEditModal] = useState(null);
 	const [link, setLink] = useState('');
+	const [error, setError] = useState('');
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -27,6 +28,7 @@ const CustomerCarePage = () => {
 
 	const save = async () => {
 		if (!editModal) return;
+		setError('');
 		try {
 			await pb.send('/api/admin/manage', {
 				method: 'POST', body: { action: 'updateTelegram', adminId: editModal.id, telegram: editModal.telegram || '', customerCareLink: link },
@@ -34,7 +36,7 @@ const CustomerCarePage = () => {
 			setEditModal(null);
 			load();
 		} catch (err) {
-			console.error(err);
+			setError(err?.response?.message || err?.message || 'Failed to save link');
 		}
 	};
 
@@ -53,7 +55,7 @@ const CustomerCarePage = () => {
 									<p className="text-sm font-semibold">{admin.username || admin.email}</p>
 									<p className="text-xs text-muted-foreground">Care Link: {admin.customerCareLink || admin.telegram || 'Not set'}</p>
 								</div>
-								<button onClick={() => { setEditModal(admin); setLink(admin.customerCareLink || admin.telegram || ''); }}
+								<button onClick={() => { setEditModal(admin); setError(''); setLink(admin.customerCareLink || admin.telegram || ''); }}
 									className="rounded-lg border border-border px-3 py-1.5 text-xs font-bold hover:bg-secondary">Edit</button>
 							</div>
 						))}
@@ -67,6 +69,7 @@ const CustomerCarePage = () => {
 						<label className="mt-4 block text-xs font-bold text-muted-foreground">Telegram Link</label>
 						<input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://t.me/..."
 							className="mt-2 w-full rounded-xl border border-border px-3 py-2.5 text-sm outline-none focus:border-primary" />
+						{error && <p className="mt-3 text-xs font-medium text-destructive">{error}</p>}
 						<div className="mt-4 flex justify-end gap-2">
 							<button onClick={() => setEditModal(null)} className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold">Cancel</button>
 							<button onClick={save} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white">Save</button>

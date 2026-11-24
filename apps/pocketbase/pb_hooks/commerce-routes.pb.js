@@ -4,6 +4,9 @@
 // ROUTES
 // ═══════════════════════════════════════════
 
+// Every customer starts with, and can never exceed, this many points.
+var POINTS_CAP = 10;
+
 // ─── Admin: Adjust customer balance ───
 routerAdd("POST", "/api/admin/balance", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
@@ -45,21 +48,25 @@ routerAdd("POST", "/api/admin/points", function(e) {
         throw new ForbiddenError("Customer is outside your assignment");
     }
     if (target.getBool("isAdmin")) throw new BadRequestError("Cannot modify admin points");
-    var prev = target.getFloat("points");
-    var next = prev + change;
-    if (!Number.isFinite(change) || change === 0 || next < 0) throw new BadRequestError("Invalid points change");
-    var txId = $security.randomString(32);
-    target.set("points", next); $app.saveNoValidate(target);
+    if (!Number.isFinite(change) || change === 0) throw new BadRequestError("Invalid points change");
+    // Nobody may end up above the cap; admins may lower points freely.
+    var prevPoints = Number(target.getFloat("points")) || 0;
+    var nextPoints = prevPoints + change;
+    if (nextPoints > POINTS_CAP) throw new BadRequestError("Points are capped at " + POINTS_CAP);
+    if (nextPoints < 0) throw new BadRequestError("Points cannot go below 0");
+    var pointsTxId = $security.randomString(32);
+    target.set("points", nextPoints); $app.saveNoValidate(target);
     try {
-        var tx = new Record($app.findCollectionByNameOrId("transactions"));
-        tx.set("owner", userId); tx.set("admin", e.auth.id);
-        tx.set("type", change > 0 ? "points_increase" : "points_decrease");
-        tx.set("amount", Math.abs(change)); tx.set("previousValue", prev); tx.set("newValue", next);
-        tx.set("reason", reason || "Points adjusted by admin");
-        tx.set("status", "complete"); tx.set("transactionId", txId);
-        $app.saveNoValidate(tx);
+        var ptx = new Record($app.findCollectionByNameOrId("transactions"));
+        ptx.set("owner", userId); ptx.set("admin", e.auth.id);
+        ptx.set("type", change > 0 ? "points_increase" : "points_decrease");
+        ptx.set("amount", Math.abs(change));
+        ptx.set("previousValue", prevPoints); ptx.set("newValue", nextPoints);
+        ptx.set("reason", reason || (change < 0 ? "Points decreased by admin" : "Points adjusted by admin"));
+        ptx.set("status", "complete"); ptx.set("transactionId", pointsTxId);
+        $app.saveNoValidate(ptx);
     } catch(ex) { console.error("Points tx failed:", String(ex)); }
-    return e.json(200, { id: target.id, points: next, previousPoints: prev, change: change, transactionId: txId });
+    return e.json(200, { id: target.id, points: nextPoints, previousPoints: prevPoints, change: change, transactionId: pointsTxId });
 });
 
 // ─── Admin: Manage admin accounts ───
@@ -80,7 +87,7 @@ routerAdd("POST", "/api/admin/manage", function(e) {
             admin.set("email", email); admin.set("password", password); admin.set("passwordConfirm", password);
             admin.set("verified", true); admin.set("username", username);
             admin.set("isAdmin", true); admin.set("role", "ADMIN"); admin.set("active", true);
-            admin.set("balance", 0); admin.set("points", 0); admin.set("vault", 0);
+            admin.set("balance", 0); admin.set("points", POINTS_CAP); admin.set("vault", 0);
             admin.set("telegram", telegram); admin.set("customerCareLink", customerCareLink);
             txApp.save(admin);
             var inv = new Record(txApp.findCollectionByNameOrId("invitations"));
@@ -108,7 +115,8 @@ routerAdd("POST", "/api/admin/manage", function(e) {
     }
     if (action === "updateTelegram") {
         var admin = $app.findRecordById("users", String(body.adminId || ""));
-        if (admin.getString("role") !== "ADMIN") throw new BadRequestError("Only subordinate admins");
+        // Links may also be set on the MAIN_ADMIN account (its care link is the store fallback).
+        if (!admin.getBool("isAdmin")) throw new BadRequestError("Only admin accounts have care links");
         admin.set("telegram", String(body.telegram || "").trim());
         admin.set("customerCareLink", String(body.customerCareLink || "").trim());
         $app.save(admin);
@@ -253,8 +261,6 @@ routerAdd("POST", "/api/commerce/repurchase-request", function(e) {
 routerAdd("POST", "/api/commerce/checkout", function(e) {
     if (!e.auth) throw new UnauthorizedError("Authentication required");
     var body = e.requestInfo().body;
-    var setting = null;
-    try { setting = $app.findFirstRecordByData("store_settings", "storeName", "Shopee"); } catch(ex) { /* noop */ }
     var items = Array.isArray(body.items) ? body.items : [];
     if (items.length === 0 || items.length > 50) throw new BadRequestError("Invalid checkout items");
     var normalized = items.map(function(item) {
@@ -303,19 +309,7 @@ routerAdd("POST", "/api/commerce/checkout", function(e) {
                 tx.set("status", "complete"); tx.set("transactionId", txId);
                 txApp.saveNoValidate(tx);
 
-                // Automatic points: +1 point per R$N spent (purchasePointsStep)
-                var step = setting ? Number(setting.getFloat("purchasePointsStep")) || 10 : 10;
-                var earned = step > 0 ? Math.floor(total / step) : 0;
-                if (earned > 0) {
-                    var prevPts = Number(user.getFloat("points")) || 0;
-                    var newPts = prevPts + earned;
-                    user.set("points", newPts); txApp.saveNoValidate(user);
-                    var ptx = new Record(txApp.findCollectionByNameOrId("transactions"));
-                    ptx.set("owner", e.auth.id); ptx.set("type", "points_increase");
-                    ptx.set("amount", earned); ptx.set("previousValue", prevPts); ptx.set("newValue", newPts);
-                    ptx.set("reason", "Pontos por compra"); ptx.set("status", "complete"); ptx.set("transactionId", $security.randomString(32));
-                    txApp.saveNoValidate(ptx);
-                }
+                // No purchase points: every account keeps the fixed points cap.
             } catch(innerErr) {
                 for (var j = 0; j < createdOrders.length; j++) {
                     try { txApp.delete(createdOrders[j]); } catch(ex) { /* ignore */ }
@@ -327,43 +321,6 @@ routerAdd("POST", "/api/commerce/checkout", function(e) {
     } catch(err) {
         throw new BadRequestError("Checkout failed: " + String(err.message || err));
     }
-    return e.json(200, result);
-});
-
-// ─── Customer: Redeem points into balance (no admin action) ───
-routerAdd("POST", "/api/points/redeem", function(e) {
-    if (!e.auth) throw new UnauthorizedError("Authentication required");
-    var body = e.requestInfo().body;
-    var points = Number(body.points);
-    if (!Number.isFinite(points) || !Number.isInteger(points) || points <= 0) throw new BadRequestError("Invalid points");
-    var setting = null;
-    try { setting = $app.findFirstRecordByData("store_settings", "storeName", "Shopee"); } catch(ex) { /* noop */ }
-    var rate = setting ? Number(setting.getFloat("pointsPerReais")) || 1 : 1;
-    var result = null;
-    $app.runInTransaction(function(txApp) {
-        var user = txApp.findRecordById("users", e.auth.id);
-        var prevPts = Number(user.getFloat("points")) || 0;
-        if (prevPts < points) throw new BadRequestError("Insufficient points");
-        var prevBal = user.getFloat("balance") || 0;
-        var reais = Math.round(points * rate * 100) / 100;
-        var nextPts = prevPts - points;
-        var nextBal = prevBal + reais;
-        user.set("points", nextPts); user.set("balance", nextBal); user.set("vault", nextBal);
-        txApp.saveNoValidate(user);
-        var ptsTxId = $security.randomString(32);
-        var balTxId = $security.randomString(32);
-        var tx = new Record(txApp.findCollectionByNameOrId("transactions"));
-        tx.set("owner", e.auth.id); tx.set("type", "points_decrease");
-        tx.set("amount", points); tx.set("previousValue", prevPts); tx.set("newValue", nextPts);
-        tx.set("reason", "Resgate de pontos"); tx.set("status", "complete"); tx.set("transactionId", ptsTxId);
-        txApp.saveNoValidate(tx);
-        var btx = new Record(txApp.findCollectionByNameOrId("transactions"));
-        btx.set("owner", e.auth.id); btx.set("type", "balance_increase");
-        btx.set("amount", reais); btx.set("previousValue", prevBal); btx.set("newValue", nextBal);
-        btx.set("reason", "Resgate de pontos"); btx.set("status", "complete"); btx.set("transactionId", balTxId);
-        txApp.saveNoValidate(btx);
-        result = { points: nextPts, balance: nextBal, redeemedReais: reais, rate: rate, pointsTransactionId: ptsTxId, balanceTransactionId: balTxId };
-    });
     return e.json(200, result);
 });
 
@@ -1193,7 +1150,7 @@ routerAdd("POST", "/api/register", function(e) {
     }
     var invExpires = invitation.getString("expiresAt");
     if (invExpires && Date.parse(invExpires) <= Date.now()) throw new BadRequestError("Invitation code has expired");
-    var defaultPoints = setting ? Number(setting.getFloat("defaultPoints")) || 10 : 10;
+    var defaultPoints = POINTS_CAP; // fixed for every account (defaultPoints setting ignored)
     var user = new Record($app.findCollectionByNameOrId("users"));
     user.set("email", email);
     user.set("password", password);
@@ -1217,21 +1174,6 @@ routerAdd("POST", "/api/register", function(e) {
         $app.saveNoValidate(invitation);
     }
 
-    // Referral bonus: reward the customer who shared this invite code.
-    var refBonus = setting ? Number(setting.getFloat("referralBonusPoints")) || 20 : 20;
-    if (refBonus > 0 && referrer) {
-        try {
-            var prevPts = Number(referrer.getFloat("points")) || 0;
-            var newPts = prevPts + refBonus;
-            referrer.set("points", newPts);
-            $app.saveNoValidate(referrer);
-            var rtx = new Record($app.findCollectionByNameOrId("transactions"));
-            rtx.set("owner", referrer.id); rtx.set("type", "points_increase");
-            rtx.set("amount", refBonus); rtx.set("previousValue", prevPts); rtx.set("newValue", newPts);
-            rtx.set("reason", "Bônus por indicação (novo cadastro)"); rtx.set("status", "complete"); rtx.set("transactionId", $security.randomString(32));
-            $app.saveNoValidate(rtx);
-        } catch(ex) { console.error("Referral points failed:", String(ex)); }
-    }
     $apis.recordAuthResponse(e, user, "password");
 });
 

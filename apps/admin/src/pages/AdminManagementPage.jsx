@@ -2,8 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import pb from '@/lib/pocketbaseClient';
 import { useAuth } from '@/contexts/AuthContext';
 import AdminLayout from '@/components/AdminLayout';
-import { formatDate } from '@/lib/utils';
-import { UserCog, X, Key, MessageSquare } from 'lucide-react';
+import { X, Key, MessageSquare } from 'lucide-react';
 
 const AdminManagementPage = () => {
 	const { isMainAdmin } = useAuth();
@@ -16,6 +15,7 @@ const AdminManagementPage = () => {
 	const [newPassword, setNewPassword] = useState('');
 	const [telegramModal, setTelegramModal] = useState(null);
 	const [telegramForm, setTelegramForm] = useState({ telegram: '', customerCareLink: '' });
+	const [linkError, setLinkError] = useState('');
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -79,6 +79,7 @@ const AdminManagementPage = () => {
 
 	const updateTelegram = async () => {
 		if (!telegramModal) return;
+		setLinkError('');
 		try {
 			await pb.send('/api/admin/manage', {
 				method: 'POST', body: { action: 'updateTelegram', adminId: telegramModal.id, telegram: telegramForm.telegram, customerCareLink: telegramForm.customerCareLink },
@@ -86,7 +87,7 @@ const AdminManagementPage = () => {
 			setTelegramModal(null);
 			load();
 		} catch (err) {
-			console.error(err);
+			setLinkError(err?.response?.message || err?.message || 'Failed to save links');
 		}
 	};
 
@@ -147,7 +148,7 @@ const AdminManagementPage = () => {
 											</button>
 											<button onClick={() => { setResetModal(admin); setNewPassword(''); }}
 												className="rounded-lg border border-border px-2 py-1 hover:bg-secondary" title="Reset Password"><Key className="h-3.5 w-3.5" /></button>
-											<button onClick={() => { setTelegramModal(admin); setTelegramForm({ telegram: admin.telegram || '', customerCareLink: admin.customerCareLink || '' }); }}
+											<button onClick={() => { setTelegramModal(admin); setLinkError(''); setTelegramForm({ telegram: admin.telegram || '', customerCareLink: admin.customerCareLink || '' }); }}
 												className="rounded-lg border border-border px-2 py-1 hover:bg-secondary" title="Update Links"><MessageSquare className="h-3.5 w-3.5" /></button>
 										</div>
 									</div>
@@ -190,6 +191,7 @@ const AdminManagementPage = () => {
 						<label className="mt-3 block text-xs font-bold text-muted-foreground">Customer Care Telegram Link</label>
 						<input value={telegramForm.customerCareLink} onChange={(e) => setTelegramForm({ ...telegramForm, customerCareLink: e.target.value })}
 							className="mt-2 w-full rounded-xl border border-border px-3 py-2.5 text-sm outline-none focus:border-primary" />
+						{linkError && <p className="mt-3 text-xs font-medium text-destructive">{linkError}</p>}
 						<div className="mt-4 flex justify-end gap-2">
 							<button onClick={() => setTelegramModal(null)} className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold">Cancel</button>
 							<button onClick={updateTelegram} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white">Save</button>

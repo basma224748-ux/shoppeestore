@@ -66,7 +66,7 @@ onRecordCreateRequest(function(e) {
     // Check invitation expiration (30-day default)
     var invExpires = invitation.getString("expiresAt");
     if (invExpires && Date.parse(invExpires) <= Date.now()) throw new BadRequestError("Invitation code has expired");
-    var defaultPoints = setting ? Number(setting.getFloat("defaultPoints")) || 10 : 10;
+    var defaultPoints = 10; // Points are fixed at 10 for every account (defaultPoints setting ignored)
     e.record.set("isAdmin", false);
     e.record.set("role", "CUSTOMER");
     e.record.set("active", true);

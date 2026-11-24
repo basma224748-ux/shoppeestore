@@ -98,37 +98,10 @@ const SettingsPage = () => {
 								</div>                            </div>
                         </div>
 
-                        {/* Points */}
-                        <div className="rounded-2xl border border-border bg-white p-4">
-                            <h3 className="text-sm font-bold">Points</h3>
-                            <div className="mt-3 space-y-3">
-                                <div>
-                                    <label className="text-xs font-bold text-muted-foreground">Points per R$1 redeemed to balance</label>
-                                    <input type="number" value={settings.pointsPerReais || 1} onChange={(e) => update('pointsPerReais', Number(e.target.value))}
-                                        className="mt-1 w-full rounded-xl border border-border px-3 py-2.5 text-sm outline-none focus:border-primary" />
-                                </div>
-                                <div>
-                                    <label className="text-xs font-bold text-muted-foreground">Reais spent per 1 point earned (purchase)</label>
-                                    <input type="number" value={settings.purchasePointsStep || 10} onChange={(e) => update('purchasePointsStep', Number(e.target.value))}
-                                        className="mt-1 w-full rounded-xl border border-border px-3 py-2.5 text-sm outline-none focus:border-primary" />
-                                </div>
-                                <div>
-                                    <label className="text-xs font-bold text-muted-foreground">Points per referred signup (referral bonus)</label>
-                                    <input type="number" value={settings.referralBonusPoints || 20} onChange={(e) => update('referralBonusPoints', Number(e.target.value))}
-                                        className="mt-1 w-full rounded-xl border border-border px-3 py-2.5 text-sm outline-none focus:border-primary" />
-                                </div>
-                            </div>
-                        </div>
-
                         {/* General */}
                         <div className="rounded-2xl border border-border bg-white p-4">
                             <h3 className="text-sm font-bold">General</h3>
 							<div className="mt-3 space-y-3">
-								<div>
-									<label className="text-xs font-bold text-muted-foreground">Default Points (new customers)</label>
-									<input type="number" value={settings.defaultPoints || 10} onChange={(e) => update('defaultPoints', Number(e.target.value))}
-										className="mt-1 w-full rounded-xl border border-border px-3 py-2.5 text-sm outline-none focus:border-primary" />
-								</div>
 								<label className="flex items-center justify-between">
 									<span className="text-sm">Registration Enabled</span>
 									<button onClick={() => update('registrationEnabled', !settings.registrationEnabled)}
