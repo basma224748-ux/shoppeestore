@@ -4,9 +4,8 @@
 // Event hooks (collection-level middleware)
 // ═══════════════════════════════════════════
 
-const protectedCustomerFields = [
-    "isAdmin", "balance", "points", "adminId", "inviteCode", "telegram", "vault", "role",
-];
+// NOTE: hook-file top-level variables are not in scope when a stored handler
+// runs in PocketBase's JSVM, so each hook re-declares its own list.
 
 // Admin inactive check
 onRecordAuthWithPasswordRequest(function(e) {
@@ -99,6 +98,9 @@ onRecordUpdateRequest(function(e) {
 // Block customer from protected fields
 onRecordUpdateRequest(function(e) {
     if (e.collection.name !== "users" || e.auth?.getBool("isAdmin")) return e.next();
+    var protectedCustomerFields = [
+        "isAdmin", "balance", "points", "adminId", "inviteCode", "telegram", "vault", "role",
+    ];
     var body = e.requestInfo().body;
     for (var i = 0; i < protectedCustomerFields.length; i++) {
         if (Object.prototype.hasOwnProperty.call(body, protectedCustomerFields[i])) {

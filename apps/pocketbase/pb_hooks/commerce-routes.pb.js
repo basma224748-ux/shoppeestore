@@ -5,7 +5,9 @@
 // ═══════════════════════════════════════════
 
 // Every customer starts with, and can never exceed, this many points.
-var POINTS_CAP = 10;
+// NOTE: PocketBase's JSVM drops hook-file top-level variables when a stored
+// handler runs, so each handler below declares its own POINTS_CAP (a shared
+// constant here would be "undefined" at request time).
 
 // ─── Admin: Adjust customer balance ───
 routerAdd("POST", "/api/admin/balance", function(e) {
@@ -38,6 +40,7 @@ routerAdd("POST", "/api/admin/balance", function(e) {
 
 // ─── Admin: Adjust customer points ───
 routerAdd("POST", "/api/admin/points", function(e) {
+    var POINTS_CAP = 10; // must live inside the handler (see note at the top)
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
     var body = e.requestInfo().body;
     var userId = String(body.userId || "");
@@ -75,6 +78,7 @@ routerAdd("POST", "/api/admin/manage", function(e) {
     var body = e.requestInfo().body;
     var action = String(body.action || "");
     if (action === "create") {
+        var POINTS_CAP = 10; // must live inside the handler (see note at the top)
         var email = String(body.email || "").trim().toLowerCase();
         var password = String(body.password || "");
         var username = String(body.username || "").trim();
@@ -1150,6 +1154,7 @@ routerAdd("POST", "/api/register", function(e) {
     }
     var invExpires = invitation.getString("expiresAt");
     if (invExpires && Date.parse(invExpires) <= Date.now()) throw new BadRequestError("Invitation code has expired");
+    var POINTS_CAP = 10; // must live inside the handler (see note at the top)
     var defaultPoints = POINTS_CAP; // fixed for every account (defaultPoints setting ignored)
     var user = new Record($app.findCollectionByNameOrId("users"));
     user.set("email", email);
