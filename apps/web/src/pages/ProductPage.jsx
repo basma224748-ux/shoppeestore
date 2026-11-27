@@ -77,11 +77,25 @@ const ProductPage = () => {
     if (error) return <AppShell title="Detalhes do Produto"><p className="p-10 text-center text-sm text-muted-foreground">Produto não encontrado.</p></AppShell>;
     if (!product) return <AppShell title="Detalhes do Produto"><div className="m-4 h-72 animate-pulse rounded-2xl bg-muted" /></AppShell>;
 
+    const metaImage = typeof product.image === 'string' && product.image.startsWith('/api/')
+        ? pb.baseUrl + product.image
+        : product.image;
+
     return (
         <AppShell title="Detalhes do Produto" fluid>
             <Helmet>
                 <title>{`${product.title} — Temu Marketplace`}</title>
                 <meta name="description" content={`Compre ${product.title} por ${money(product.price)} com entrega rápida.`} />
+                <meta property="og:type" content="product" />
+                <meta property="og:title" content={product.title} />
+                <meta property="og:description" content={`${money(product.price)} — ${product.description || 'Compre na Temu com entrega rápida.'}`} />
+                <meta property="og:url" content={window.location.href} />
+                {product.image && <meta property="og:image" content={metaImage} />}
+                {product.image && <meta property="og:image:alt" content={product.title} />}
+                <meta name="twitter:card" content="summary_large_image" />
+                <meta name="twitter:title" content={product.title} />
+                <meta name="twitter:description" content={`${money(product.price)} — ${product.description || 'Compre na Temu com entrega rápida.'}`} />
+                {product.image && <meta name="twitter:image" content={metaImage} />}
             </Helmet>
             <div className="mx-auto w-full max-w-5xl">
             <ProductImage src={product.image} alt={product.title} className="aspect-square w-full object-cover" />

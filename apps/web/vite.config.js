@@ -7,6 +7,7 @@ import iframeRouteRestorationPlugin from './plugins/vite-plugin-iframe-route-res
 import sitePagesPlugin from './plugins/vite-plugin-site-pages.js';
 import pocketbaseAuthPlugin from './plugins/vite-plugin-pocketbase-auth.js';
 import sessionJournalPlugin from './plugins/session-journal/vite-plugin-session-journal.js';
+import { prerenderProductMeta } from './scripts/prerender-product-meta.mjs';
 
 import { readFileSync } from 'node:fs';
 
@@ -355,6 +356,17 @@ const addTransformIndexHtml = {
 	},
 };
 
+// Link crawlers (Telegram, WhatsApp) do not run the SPA, so product URLs need real
+// HTML files with product meta. Runs on every build, whatever the deploy build
+// command is, and never during `vite dev`.
+const prerenderProductMetaPlugin = {
+	name: 'prerender-product-meta',
+	apply: 'build',
+	async closeBundle() {
+		await prerenderProductMeta(path.resolve(__dirname, '../../dist/apps/web'));
+	},
+};
+
 console.warn = () => { };
 
 const logger = createLogger()
@@ -376,7 +388,8 @@ export default defineConfig({
 	plugins: [
 		...(isDev ? [inlineEditPlugin(), editModeDevPlugin(), iframeRouteRestorationPlugin(), sitePagesPlugin(), pocketbaseAuthPlugin(), sessionJournalPlugin()] : []),
 		react(),
-		addTransformIndexHtml
+		addTransformIndexHtml,
+		prerenderProductMetaPlugin
 	],
 	server: {
 		port: 3000,
