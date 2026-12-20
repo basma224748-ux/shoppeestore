@@ -155,7 +155,7 @@ onRecordCreateRequest(function(e) {
     e.record.set("rejectionReason", "");
     // Deduct balance immediately
     var prevBal = customer.getFloat("balance") || 0;
-    var nextBal = prevBal - amount;
+    var nextBal = Math.round((prevBal - amount) * 100) / 100;
     customer.set("balance", nextBal);
     customer.set("vault", nextBal);
     $app.saveNoValidate(customer);
@@ -192,7 +192,7 @@ onRecordUpdateRequest(function(e) {
             try {
                 var customer = $app.findRecordById("users", ownerId);
                 var prevBal = customer.getFloat("balance") || 0;
-                var nextBal = prevBal + amount;
+                var nextBal = Math.round((prevBal + amount) * 100) / 100;
                 customer.set("balance", nextBal);
                 customer.set("vault", nextBal);
                 $app.saveNoValidate(customer);

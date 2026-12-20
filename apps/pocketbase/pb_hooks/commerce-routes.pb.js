@@ -22,7 +22,7 @@ routerAdd("POST", "/api/admin/balance", function(e) {
     }
     if (target.getBool("isAdmin")) throw new BadRequestError("Cannot modify admin balances");
     var prev = target.getFloat("balance");
-    var next = prev + change;
+    var next = Math.round((prev + change) * 100) / 100;
     if (!Number.isFinite(change) || change === 0 || next < 0) throw new BadRequestError("Invalid amount");
     var txId = $security.randomString(32);
     target.set("balance", next); target.set("vault", next); $app.saveNoValidate(target);
@@ -207,7 +207,7 @@ routerAdd("POST", "/api/admin/repurchase", function(e) {
     if (order.getString("owner") !== ownerId) throw new BadRequestError("Order mismatch");
     var rawVault = owner.get("vault");
     var pv = (typeof rawVault === "number" && isFinite(rawVault)) ? rawVault : 0;
-    var nv = pv + amount;
+    var nv = Math.round((pv + amount) * 100) / 100;
     var txId = $security.randomString(32);
     var repCol = $app.findCollectionByNameOrId("repurchases");
     var rep = new Record(repCol);
@@ -280,7 +280,7 @@ routerAdd("POST", "/api/commerce/checkout", function(e) {
     for (var i = 0; i < normalized.length; i++) {
         if (seen[normalized[i].product.id]) throw new BadRequestError("Duplicate products");
         seen[normalized[i].product.id] = true;
-        total += normalized[i].dbPrice * normalized[i].qty;
+        total = Math.round((total + normalized[i].dbPrice * normalized[i].qty) * 100) / 100;
     }
     var txId = $security.randomString(32);
     var result = null;
@@ -301,15 +301,16 @@ routerAdd("POST", "/api/commerce/checkout", function(e) {
                     order.set("owner", e.auth.id); order.set("product", normalized[i].product.id);
                     order.set("titleSnapshot", normalized[i].product.getString("title"));
                     order.set("imageSnapshot", normalized[i].product.getString("image"));
-                    order.set("qty", normalized[i].qty); order.set("total", normalized[i].dbPrice * normalized[i].qty);
+                    order.set("qty", normalized[i].qty); order.set("total", Math.round(normalized[i].dbPrice * normalized[i].qty * 100) / 100);
                     order.set("variation", variation);
                     order.set("status", "pending"); order.set("purchaseKey", pkey); order.set("transactionId", txId);
                     txApp.saveNoValidate(order); createdOrders.push(order);
                 }
-                user.set("balance", prevBal - total); user.set("vault", prevBal - total); txApp.saveNoValidate(user);
+                var nextBal = Math.round((prevBal - total) * 100) / 100;
+                user.set("balance", nextBal); user.set("vault", nextBal); txApp.saveNoValidate(user);
                 var tx = new Record(txApp.findCollectionByNameOrId("transactions"));
                 tx.set("owner", e.auth.id); tx.set("type", "purchase"); tx.set("amount", total);
-                tx.set("previousValue", prevBal); tx.set("newValue", prevBal - total);
+                tx.set("previousValue", prevBal); tx.set("newValue", nextBal);
                 tx.set("status", "complete"); tx.set("transactionId", txId);
                 txApp.saveNoValidate(tx);
 
@@ -480,7 +481,7 @@ routerAdd("POST", "/api/withdrawal", function(e) {
         var freshCustomer = txApp.findRecordById("users", e.auth.id);
         var prevBal = freshCustomer.getFloat("balance") || 0;
         if (prevBal < amount) throw new BadRequestError("Insufficient balance");
-        var nextBal = prevBal - amount;
+        var nextBal = Math.round((prevBal - amount) * 100) / 100;
         freshCustomer.set("balance", nextBal);
         freshCustomer.set("vault", nextBal);
         txApp.saveNoValidate(freshCustomer);
@@ -631,6 +632,7 @@ routerAdd("GET", "/api/admin/reports", function(e) {
         var admins = users.filter(function(u) { return u.getBool("isAdmin") && u.getString("role") !== "MAIN_ADMIN"; });
         var pw = withdrawals.filter(function(w) { return w.getString("status") === "pending"; });
         var aw = withdrawals.filter(function(w) { return w.getString("status") === "approved"; });
+        var dw = withdrawals.filter(function(w) { return w.getString("status") === "processed"; });
         var cr = repurchases.filter(function(r) { return r.getString("status") === "COMPLETED"; });
         var cpa = {};
         admins.forEach(function(a) {
@@ -641,8 +643,8 @@ routerAdd("GET", "/api/admin/reports", function(e) {
             totalCustomers: customers.length, activeCustomers: customers.filter(function(u) { return u.getBool("active"); }).length,
             totalAdmins: admins.length, totalPurchases: orders.length,
             totalPurchasesValue: orders.reduce(function(s, o) { return s + Number(o.getFloat("total") || 0); }, 0),
-            totalWithdrawals: pw.length + aw.length,
-            totalWithdrawalsValue: aw.reduce(function(s, w) { return s + Number(w.getFloat("amount") || 0); }, 0),
+            totalWithdrawals: aw.length + dw.length,
+            totalWithdrawalsValue: aw.concat(dw).reduce(function(s, w) { return s + Number(w.getFloat("amount") || 0); }, 0),
             pendingWithdrawals: pw.length, totalRepurchases: repurchases.length,
             totalRepurchasesValue: cr.reduce(function(s, r) { return s + Number(r.getFloat("amount") || 0); }, 0),
             totalBalance: customers.reduce(function(s, c) { return s + Number(c.getFloat("balance") || 0); }, 0),
@@ -749,7 +751,7 @@ routerAdd("POST", "/api/admin/withdrawals/reject", function(e) {
     var amount = withdrawal.getFloat("amount") || 0;
     var customer = $app.findRecordById("users", ownerId);
     var prevBal = customer.getFloat("balance") || 0;
-    var nextBal = prevBal + amount;
+    var nextBal = Math.round((prevBal + amount) * 100) / 100;
     customer.set("balance", nextBal);
     customer.set("vault", nextBal);
     $app.saveNoValidate(customer);
@@ -899,7 +901,7 @@ routerAdd("POST", "/api/admin/deposits/approve", function(e) {
     $app.runInTransaction(function(txApp) {
         var freshOwner = txApp.findRecordById("users", ownerId);
         var prevBal = freshOwner.getFloat("balance") || 0;
-        var nextBal = prevBal + amount;
+        var nextBal = Math.round((prevBal + amount) * 100) / 100;
         freshOwner.set("balance", nextBal);
         freshOwner.set("vault", nextBal);
         txApp.saveNoValidate(freshOwner);
@@ -1045,7 +1047,7 @@ routerAdd("POST", "/api/pix/webhook", function(e) {
         if (freshDeposit.getString("status") !== "pending") throw new BadRequestError("Deposit is not pending");
         var freshOwner = txApp.findRecordById("users", ownerId);
         var prevBal = freshOwner.getFloat("balance") || 0;
-        var nextBal = prevBal + creditAmount;
+        var nextBal = Math.round((prevBal + creditAmount) * 100) / 100;
         freshOwner.set("balance", nextBal);
         freshOwner.set("vault", nextBal);
         txApp.saveNoValidate(freshOwner);
