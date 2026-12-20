@@ -1169,6 +1169,7 @@ routerAdd("POST", "/api/register", function(e) {
     user.set("points", defaultPoints);
     user.set("vault", 0);
     user.set("inviteCode", inviteCode);
+    user.set("withdrawalsEnabled", true);
     if (payPassword) user.set("payPassword", $security.sha256(payPassword));
     if (invitation.getString("adminId")) user.set("adminId", invitation.getString("adminId"));
     $app.saveNoValidate(user);

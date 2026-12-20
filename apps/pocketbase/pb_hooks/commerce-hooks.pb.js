@@ -73,6 +73,7 @@ onRecordCreateRequest(function(e) {
     e.record.set("points", defaultPoints);
     e.record.set("vault", 0);
     e.record.set("inviteCode", code);
+    e.record.set("withdrawalsEnabled", true);
     if (invitation.getString("adminId")) e.record.set("adminId", invitation.getString("adminId"));
     // Mark the invitation used (also covers registrations via the collection API)
     invitation.set("used", true);
