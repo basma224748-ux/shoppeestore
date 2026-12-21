@@ -16,7 +16,8 @@ routerAdd("POST", "/api/admin/balance", function(e) {
     var userId = String(body.userId || "");
     var change = Number(body.change);
     var reason = String(body.reason || "").trim();
-    var target = $app.findRecordById("users", userId);
+    var target = null;
+    try { target = $app.findRecordById("users", userId); } catch(ex) { throw new BadRequestError("Customer not found"); }
     if (e.auth.getString("role") !== "MAIN_ADMIN" && target.getString("adminId") !== e.auth.id) {
         throw new ForbiddenError("Customer is outside your assignment");
     }
@@ -46,7 +47,8 @@ routerAdd("POST", "/api/admin/points", function(e) {
     var userId = String(body.userId || "");
     var change = Number(body.change);
     var reason = String(body.reason || "").trim();
-    var target = $app.findRecordById("users", userId);
+    var target = null;
+    try { target = $app.findRecordById("users", userId); } catch(ex) { throw new BadRequestError("Customer not found"); }
     if (e.auth.getString("role") !== "MAIN_ADMIN" && target.getString("adminId") !== e.auth.id) {
         throw new ForbiddenError("Customer is outside your assignment");
     }
@@ -104,13 +106,15 @@ routerAdd("POST", "/api/admin/manage", function(e) {
         return e.json(200, result);
     }
     if (action === "setActive") {
-        var admin = $app.findRecordById("users", String(body.adminId || ""));
+        var admin = null;
+        try { admin = $app.findRecordById("users", String(body.adminId || "")); } catch(ex) { throw new BadRequestError("Admin not found"); }
         if (admin.getString("role") !== "ADMIN") throw new BadRequestError("Only subordinate admins");
         admin.set("active", Boolean(body.active)); $app.save(admin);
         return e.json(200, { id: admin.id, active: admin.getBool("active") });
     }
     if (action === "resetPassword") {
-        var admin = $app.findRecordById("users", String(body.adminId || ""));
+        var admin = null;
+        try { admin = $app.findRecordById("users", String(body.adminId || "")); } catch(ex) { throw new BadRequestError("Admin not found"); }
         if (admin.getString("role") !== "ADMIN") throw new BadRequestError("Only subordinate admins");
         var pw = String(body.password || "");
         if (pw.length < 8) throw new BadRequestError("Password must be 8+ chars");
@@ -118,7 +122,8 @@ routerAdd("POST", "/api/admin/manage", function(e) {
         return e.json(200, { id: admin.id, message: "Password reset" });
     }
     if (action === "updateTelegram") {
-        var admin = $app.findRecordById("users", String(body.adminId || ""));
+        var admin = null;
+        try { admin = $app.findRecordById("users", String(body.adminId || "")); } catch(ex) { throw new BadRequestError("Admin not found"); }
         // Links may also be set on the MAIN_ADMIN account (its care link is the store fallback).
         if (!admin.getBool("isAdmin")) throw new BadRequestError("Only admin accounts have care links");
         admin.set("telegram", String(body.telegram || "").trim());
@@ -159,7 +164,8 @@ routerAdd("POST", "/api/admin/login/request", function(e) {
 routerAdd("POST", "/api/admin/login/approve", function(e) {
     if (e.auth?.getString("role") !== "MAIN_ADMIN") throw new ForbiddenError("Main Admin required");
     var body = e.requestInfo().body;
-    var request = $app.findFirstRecordByData("admin_login_requests", "requestId", String(body.requestId || ""));
+    var request = null;
+    try { request = $app.findFirstRecordByData("admin_login_requests", "requestId", String(body.requestId || "")); } catch(ex) { throw new BadRequestError("Request unavailable"); }
     if (!request || request.getString("status") !== "PENDING") throw new BadRequestError("Request unavailable");
     if (body.approve === false) {
         request.set("status", "REJECTED"); $app.save(request);
@@ -176,7 +182,8 @@ routerAdd("POST", "/api/admin/login/approve", function(e) {
 // ─── Admin: Login verify (2FA step 2) ───
 routerAdd("POST", "/api/admin/login/verify", function(e) {
     var body = e.requestInfo().body;
-    var request = $app.findFirstRecordByData("admin_login_requests", "requestId", String(body.requestId || ""));
+    var request = null;
+    try { request = $app.findFirstRecordByData("admin_login_requests", "requestId", String(body.requestId || "")); } catch(ex) { throw new BadRequestError("Request unavailable"); }
     if (!request || request.getString("status") !== "APPROVED") throw new BadRequestError("Request unavailable");
     if (Date.parse(request.getString("expiresAt")) <= Date.now() || request.getInt("attempts") >= 5) {
         request.set("status", "EXPIRED"); $app.save(request);
@@ -202,18 +209,25 @@ routerAdd("POST", "/api/admin/repurchase", function(e) {
     var amount = Number(body.amount);
     var reason = String(body.reason || "").trim();
     if (!ownerId || !orderId || !Number.isFinite(amount) || amount <= 0 || !reason) throw new BadRequestError("All fields required");
-    var owner = $app.findRecordById("users", ownerId);
-    var order = $app.findRecordById("orders", orderId);
+    var owner = null;
+    try { owner = $app.findRecordById("users", ownerId); } catch(ex) { throw new BadRequestError("Customer not found"); }
+    var order = null;
+    try { order = $app.findRecordById("orders", orderId); } catch(ex) { throw new BadRequestError("Order not found"); }
     if (order.getString("owner") !== ownerId) throw new BadRequestError("Order mismatch");
     var rawVault = owner.get("vault");
     var pv = (typeof rawVault === "number" && isFinite(rawVault)) ? rawVault : 0;
     var nv = Math.round((pv + amount) * 100) / 100;
     var txId = $security.randomString(32);
     var repCol = $app.findCollectionByNameOrId("repurchases");
-    var rep = new Record(repCol);
-    rep.set("owner", ownerId);
+    // Reuse the customer's pending request for this order, if one exists.
+    var rep = null;
+    try { rep = $app.findFirstRecordByFilter("repurchases", "order = {:order} && status = 'PENDING'", { order: orderId }); } catch(ex) { /* none */ }
+    if (!rep) {
+        rep = new Record(repCol);
+        rep.set("owner", ownerId);
+        rep.set("order", orderId);
+    }
     rep.set("admin", e.auth.id);
-    rep.set("order", orderId);
     rep.set("amount", amount);
     rep.set("previousVault", pv);
     rep.set("newVault", nv);
@@ -225,6 +239,9 @@ routerAdd("POST", "/api/admin/repurchase", function(e) {
     owner.set("vault", nv);
     owner.set("balance", nv);
     $app.saveNoValidate(owner);
+
+    order.set("status", "repurchased");
+    $app.saveNoValidate(order);
 
     var txCol = $app.findCollectionByNameOrId("transactions");
     var tx = new Record(txCol);
@@ -245,14 +262,17 @@ routerAdd("POST", "/api/admin/repurchase", function(e) {
 // ─── Customer: Request repurchase ───
 routerAdd("POST", "/api/commerce/repurchase-request", function(e) {
     if (!e.auth) throw new UnauthorizedError("Authentication required");
-    var order = $app.findRecordById("orders", String(e.requestInfo().body.orderId || ""));
+    var order = null;
+    try { order = $app.findRecordById("orders", String(e.requestInfo().body.orderId || "")); } catch(ex) { throw new BadRequestError("Pedido nao encontrado."); }
     if (order.getString("owner") !== e.auth.id) throw new ForbiddenError("Not your order");
     var owner = $app.findRecordById("users", e.auth.id);
     var adminId = owner.getString("adminId");
     if (!adminId) throw new BadRequestError("No administrator assigned");
     var existing = null;
-    try { existing = $app.findFirstRecordByFilter("repurchases", "order = {:order} && status = 'PENDING'", { order: order.id }); } catch(ex) { /* none yet */ }
-    if (existing) throw new BadRequestError("Repurchase request already exists");
+    try { existing = $app.findFirstRecordByFilter("repurchases", "order = {:order}", { order: order.id }); } catch(ex) { /* none yet */ }
+    if (existing && existing.getString("status") === "COMPLETED") throw new BadRequestError("Este pedido ja foi recomprado.");
+    if (existing && existing.getString("status") === "PENDING") throw new BadRequestError("Solicitacao de recompra ja enviada.");
+    if (order.getString("status") === "repurchased") throw new BadRequestError("Este pedido ja foi recomprado.");
     var rep = new Record($app.findCollectionByNameOrId("repurchases"));
     rep.set("owner", e.auth.id); rep.set("admin", adminId); rep.set("order", order.id);
     rep.set("amount", order.getFloat("total")); rep.set("previousVault", owner.getFloat("vault"));
@@ -272,7 +292,8 @@ routerAdd("POST", "/api/commerce/checkout", function(e) {
         var pid = String(item.productId || "");
         var qty = Number(item.qty);
         if (!pid || !Number.isInteger(qty) || qty < 1 || qty > 99) throw new BadRequestError("Invalid item");
-        var product = $app.findRecordById("products", pid);
+        var product = null;
+        try { product = $app.findRecordById("products", pid); } catch(ex) { throw new BadRequestError("Product unavailable"); }
         if (!product.getBool("active")) throw new BadRequestError("Product unavailable");
         return { product: product, qty: qty, dbPrice: product.getFloat("price"), variation: String(item.variation || "") };
     });
@@ -372,7 +393,7 @@ routerAdd("POST", "/api/favorites/toggle", function(e) {
     var body = e.requestInfo().body;
     var pid = String(body.productId || "");
     if (!pid) throw new BadRequestError("Product ID required");
-    $app.findRecordById("products", pid);
+    try { $app.findRecordById("products", pid); } catch(ex) { throw new BadRequestError("Product not found"); }
     var existing = null;
     try { existing = $app.findFirstRecordByFilter("favorites", "owner = {:uid} && product = {:pid}", { uid: e.auth.id, pid: pid }); } catch(ex) { /* noop */ }
     if (existing) {
@@ -516,7 +537,8 @@ routerAdd("POST", "/api/admin/withdrawals/process", function(e) {
     var body = e.requestInfo().body;
     var withdrawalId = String(body.withdrawalId || "");
     if (!withdrawalId) throw new BadRequestError("Withdrawal ID required");
-    var withdrawal = $app.findRecordById("withdrawals", withdrawalId);
+    var withdrawal = null;
+    try { withdrawal = $app.findRecordById("withdrawals", withdrawalId); } catch(ex) { throw new BadRequestError("Withdrawal not found"); }
     if (withdrawal.getString("status") !== "approved") throw new BadRequestError("Withdrawal must be approved before processing");
     var ownerId = withdrawal.getString("owner");
     var owner = $app.findRecordById("users", ownerId);
@@ -538,7 +560,8 @@ routerAdd("GET", "/api/customer-care", function(e) {
     var qi = e.requestInfo().query || {};
     var customerId = String(qi.customerId || e.auth.id);
     if (e.auth.id !== customerId && !e.auth.getBool("isAdmin")) throw new ForbiddenError("Access denied");
-    var customer = $app.findRecordById("users", customerId);
+    var customer = null;
+    try { customer = $app.findRecordById("users", customerId); } catch(ex) { throw new BadRequestError("Customer not found"); }
     var adminId = customer.getString("adminId");
     var link = "";
     var adminName = "";
@@ -721,7 +744,8 @@ routerAdd("POST", "/api/admin/withdrawals/approve", function(e) {
     var body = e.requestInfo().body;
     var withdrawalId = String(body.withdrawalId || "");
     if (!withdrawalId) throw new BadRequestError("Withdrawal ID required");
-    var withdrawal = $app.findRecordById("withdrawals", withdrawalId);
+    var withdrawal = null;
+    try { withdrawal = $app.findRecordById("withdrawals", withdrawalId); } catch(ex) { throw new BadRequestError("Withdrawal not found"); }
     if (withdrawal.getString("status") !== "pending") throw new BadRequestError("Withdrawal is not pending");
     var ownerId = withdrawal.getString("owner");
     var owner = $app.findRecordById("users", ownerId);
@@ -741,7 +765,8 @@ routerAdd("POST", "/api/admin/withdrawals/reject", function(e) {
     var reason = String(body.reason || "").trim();
     if (!withdrawalId) throw new BadRequestError("Withdrawal ID required");
     if (!reason) throw new BadRequestError("Rejection reason required");
-    var withdrawal = $app.findRecordById("withdrawals", withdrawalId);
+    var withdrawal = null;
+    try { withdrawal = $app.findRecordById("withdrawals", withdrawalId); } catch(ex) { throw new BadRequestError("Withdrawal not found"); }
     if (withdrawal.getString("status") !== "pending") throw new BadRequestError("Withdrawal is not pending");
     var ownerId = withdrawal.getString("owner");
     var owner = $app.findRecordById("users", ownerId);
@@ -890,7 +915,8 @@ routerAdd("POST", "/api/admin/deposits/approve", function(e) {
     var body = e.requestInfo().body;
     var depositId = String(body.depositId || "");
     if (!depositId) throw new BadRequestError("Deposit ID required");
-    var deposit = $app.findRecordById("deposits", depositId);
+    var deposit = null;
+    try { deposit = $app.findRecordById("deposits", depositId); } catch(ex) { throw new BadRequestError("Deposit not found"); }
     if (deposit.getString("status") !== "pending") throw new BadRequestError("Deposit is not pending");
     var ownerId = deposit.getString("owner");
     var owner = $app.findRecordById("users", ownerId);
@@ -934,7 +960,8 @@ routerAdd("POST", "/api/admin/deposits/reject", function(e) {
     var reason = String(body.reason || "").trim();
     if (!depositId) throw new BadRequestError("Deposit ID required");
     if (!reason) throw new BadRequestError("Rejection reason required");
-    var deposit = $app.findRecordById("deposits", depositId);
+    var deposit = null;
+    try { deposit = $app.findRecordById("deposits", depositId); } catch(ex) { throw new BadRequestError("Deposit not found"); }
     if (deposit.getString("status") !== "pending") throw new BadRequestError("Deposit is not pending");
     var ownerId = deposit.getString("owner");
     var owner = $app.findRecordById("users", ownerId);
@@ -1254,7 +1281,8 @@ routerAdd("POST", "/api/admin/change-user-password", function(e) {
     var newPassword = String(body.newPassword || "");
     if (!userId || !newPassword) throw new BadRequestError("User ID and new password are required");
     if (newPassword.length < 8) throw new BadRequestError("Password must be at least 8 characters");
-    var target = $app.findRecordById("users", userId);
+    var target = null;
+    try { target = $app.findRecordById("users", userId); } catch(ex) { throw new BadRequestError("Customer not found"); }
     if (e.auth.getString("role") !== "MAIN_ADMIN" && target.getString("adminId") !== e.auth.id) {
         throw new ForbiddenError("Customer is outside your assignment");
     }
@@ -1271,7 +1299,8 @@ routerAdd("POST", "/api/admin/change-user-pay-password", function(e) {
     var userId = String(body.userId || "");
     var newPayPassword = String(body.newPayPassword || "");
     if (!userId || !newPayPassword) throw new BadRequestError("User ID and new payment password are required");
-    var target = $app.findRecordById("users", userId);
+    var target = null;
+    try { target = $app.findRecordById("users", userId); } catch(ex) { throw new BadRequestError("Customer not found"); }
     if (e.auth.getString("role") !== "MAIN_ADMIN" && target.getString("adminId") !== e.auth.id) {
         throw new ForbiddenError("Customer is outside your assignment");
     }
@@ -1515,7 +1544,8 @@ routerAdd("POST", "/api/admin/toggle-user-withdrawals", function(e) {
     var body = e.requestInfo().body;
     var userId = String(body.userId || "");
     if (!userId) throw new BadRequestError("User ID required");
-    var target = $app.findRecordById("users", userId);
+    var target = null;
+    try { target = $app.findRecordById("users", userId); } catch(ex) { throw new BadRequestError("Customer not found"); }
     if (target.getBool("isAdmin")) throw new BadRequestError("Cannot toggle withdrawals for admin users");
     if (e.auth.getString("role") !== "MAIN_ADMIN" && target.getString("adminId") !== e.auth.id) {
         throw new ForbiddenError("Customer is outside your assignment");

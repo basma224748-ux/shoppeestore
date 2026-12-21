@@ -40,7 +40,10 @@ const OrdersPage = () => {
             toast({ title: t('orders.repurchaseRequested') });
             load();
         } catch (err) {
-            toast({ title: err.message || t('orders.repurchaseError'), variant: 'destructive' });
+            const status = err?.status ?? err?.response?.status;
+            const raw = err?.response?.message || err?.message || '';
+            const title = (status === 404 || /requested resource/i.test(raw)) ? t('orders.repurchaseError') : raw;
+            toast({ title: title || t('orders.repurchaseError'), variant: 'destructive' });
         }
     };
 
