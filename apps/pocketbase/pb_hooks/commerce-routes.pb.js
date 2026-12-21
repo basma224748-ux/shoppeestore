@@ -250,7 +250,8 @@ routerAdd("POST", "/api/commerce/repurchase-request", function(e) {
     var owner = $app.findRecordById("users", e.auth.id);
     var adminId = owner.getString("adminId");
     if (!adminId) throw new BadRequestError("No administrator assigned");
-    var existing = $app.findFirstRecordByFilter("repurchases", "order = {:order} && status = 'PENDING'", { order: order.id });
+    var existing = null;
+    try { existing = $app.findFirstRecordByFilter("repurchases", "order = {:order} && status = 'PENDING'", { order: order.id }); } catch(ex) { /* none yet */ }
     if (existing) throw new BadRequestError("Repurchase request already exists");
     var rep = new Record($app.findCollectionByNameOrId("repurchases"));
     rep.set("owner", e.auth.id); rep.set("admin", adminId); rep.set("order", order.id);
