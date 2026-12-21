@@ -12,6 +12,11 @@
 //   ADMIN_EMAIL       main admin e-mail
 //   ADMIN_PASSWORD    main admin password
 //   KEEP_TEST_DATA=1  skip cleanup (keeps the test customer and records)
+//   SKIP_BROWSER=1    skip the browser UI check (needs the agent-browser CLI)
+
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 
 const API = (process.env.API_BASE || "https://shoppeestore-production.up.railway.app").replace(/\/+$/, "");
 const STOREFRONT = (process.env.STOREFRONT_URL || "https://temubrshop.vercel.app").replace(/\/+$/, "");
@@ -41,6 +46,123 @@ function check(cond, label, detail = "") {
         console.error(`  FAIL  ${label}${detail ? ` (${detail})` : ""}`);
     }
     return !!cond;
+}
+
+// ── Browser UI check helpers (agent-browser CLI) ──
+let browserSession = null;
+let cli = null;
+function resolveAgentBrowser() {
+    if (cli) return cli;
+    const explicit = process.env.AGENT_BROWSER_BIN;
+    if (explicit) return (cli = { command: explicit, prefix: [] });
+    if (process.platform !== "win32") return (cli = { command: "agent-browser", prefix: [] });
+    // On Windows the CLI is an npm .cmd shim that runs a bundled .exe. Calling
+    // the shim through a shell breaks on quoted arguments, so resolve the real
+    // target and spawn it directly without a shell.
+    const where = spawnSync("where.exe", ["agent-browser"], { encoding: "utf8", timeout: 10000, windowsHide: true });
+    const cmdPath = (where.stdout || "").split(/\r?\n/).map((s) => s.trim()).find((p) => /\.cmd$/i.test(p));
+    if (cmdPath) {
+        try {
+            const shim = fs.readFileSync(cmdPath, "utf8");
+            const m = shim.match(/%~dp0([^"\r\n]+\.(?:exe|js))/i);
+            if (m) {
+                const target = path.join(path.dirname(cmdPath), m[1]);
+                if (/\.js$/i.test(target)) return (cli = { command: process.execPath, prefix: [target] });
+                if (fs.existsSync(target)) return (cli = { command: target, prefix: [] });
+            }
+        } catch { /* fall through */ }
+    }
+    return (cli = { command: "agent-browser", prefix: [] });
+}
+function runCli(args, timeout) {
+    const { command, prefix } = resolveAgentBrowser();
+    const r = spawnSync(command, [...prefix, ...args], { encoding: "utf8", timeout, windowsHide: true });
+    return { out: `${r.stdout || ""}${r.stderr || ""}`.trim(), timedOut: r.error?.code === "ETIMEDOUT", error: r.error };
+}
+function ab(args, timeout = 30000) {
+    return runCli(["--session", browserSession, ...args], timeout);
+}
+function drainErrors(label) {
+    const pageErrors = ab(["errors", "--clear"]).out;
+    const logs = ab(["console", "--clear"]).out;
+    const hasPageErrors = !!pageErrors && !/^no (page )?errors/i.test(pageErrors);
+    const errorLogs = logs.split(/\r?\n/).filter((l) => /\berror\b/i.test(l) && !/favicon/i.test(l));
+    if (hasPageErrors) console.error(`  Browser page errors (${label}): ${pageErrors.slice(0, 400)}`);
+    if (errorLogs.length) console.error(`  Browser console errors (${label}): ${errorLogs.join(" | ").slice(0, 400)}`);
+    return { hasPageErrors, errorLogs };
+}
+
+async function browserCheck(product) {
+    console.log("\n── Browser check (storefront UI) ──");
+    if (process.env.SKIP_BROWSER === "1") {
+        console.log("  SKIP  Browser check skipped (SKIP_BROWSER=1)");
+        return;
+    }
+    const version = runCli(["--version"], 15000);
+    if (!/agent-browser/i.test(version.out)) {
+        check(false, "agent-browser CLI is installed", "install it with: npm i -g agent-browser");
+        return;
+    }
+    browserSession = `a2zui_${stamp}`;
+    try {
+        // 1. Login page -> fill and submit the real login form.
+        ab(["open", `${STOREFRONT}/login`], 30000);
+        ab(["wait", "2500"], 10000);
+        let loginUrl = ab(["get", "url"]).out;
+        for (let i = 0; i < 4 && !/\/login\b/.test(loginUrl); i++) {
+            ab(["wait", "1500"], 8000);
+            loginUrl = ab(["get", "url"]).out;
+        }
+        check(/\/login\b/.test(loginUrl), "Browser opens storefront login page", loginUrl);
+        let snap = "";
+        let emailRef = null;
+        let passRef = null;
+        let btnRef = null;
+        const refFor = (re) => (snap.split(/\r?\n/).find((l) => re.test(l))?.match(/ref=(e\d+)/) || [])[1];
+        for (let i = 0; i < 5 && !(emailRef && passRef && btnRef); i++) {
+            snap = ab(["snapshot", "-i"]).out;
+            emailRef = refFor(/textbox "E-mail"/);
+            passRef = refFor(/textbox "Senha"/);
+            btnRef = refFor(/button "Entrar"/);
+            if (!(emailRef && passRef && btnRef)) ab(["wait", "1500"], 8000);
+        }
+        check(!!(emailRef && passRef && btnRef), "Login form fields and button found", emailRef ? "" : `snapshot: ${snap.slice(0, 200).replace(/\s+/g, " ")}`);
+        if (emailRef && passRef && btnRef) {
+            ab(["fill", `@${emailRef}`, EMAIL]);
+            ab(["fill", `@${passRef}`, PASSWORD]);
+            ab(["click", `@${btnRef}`]);
+            ab(["wait", "3500"], 15000);
+        }
+        const afterLoginUrl = ab(["get", "url"]).out;
+        const homeText = ab(["get", "text", "body"]).out;
+        check(!/\/login\b/.test(afterLoginUrl) && afterLoginUrl.startsWith(STOREFRONT), "Browser login succeeds", afterLoginUrl);
+        check(homeText.includes("Pedidos") || homeText.includes(USERNAME), "Header shows logged-in customer");
+        let errs = drainErrors("login");
+        check(!errs.hasPageErrors && errs.errorLogs.length === 0, "No console or page errors after login");
+
+        // 2. Withdrawal page opens with the form and history.
+        ab(["open", `${STOREFRONT}/withdrawals`], 30000);
+        ab(["wait", "2500"], 10000);
+        const wdUrl = ab(["get", "url"]).out;
+        const wdText = ab(["get", "text", "body"]).out;
+        check(wdUrl.includes("/withdrawals"), "Browser opens withdrawal page", wdUrl);
+        check(wdText.includes("Saques") && wdText.includes("Sacar") && wdText.includes("Saldo disponível"), "Withdrawal page shows balance and Sacar button");
+        errs = drainErrors("withdrawals");
+        check(!errs.hasPageErrors && errs.errorLogs.length === 0, "No console or page errors on withdrawal page");
+
+        // 3. Orders page opens and lists the test purchase.
+        ab(["open", `${STOREFRONT}/orders`], 30000);
+        ab(["wait", "2500"], 10000);
+        const ordUrl = ab(["get", "url"]).out;
+        const ordText = ab(["get", "text", "body"]).out;
+        check(ordUrl.includes("/orders"), "Browser opens orders page", ordUrl);
+        const titlePiece = String(product.title || "").trim().replace(/\s+/g, " ").slice(0, 28);
+        check(ordText.includes("Encomendas") && ordText.includes(titlePiece), "Orders page lists the test purchase", titlePiece);
+        errs = drainErrors("orders");
+        check(!errs.hasPageErrors && errs.errorLogs.length === 0, "No console or page errors on orders page");
+    } finally {
+        ab(["close"], 20000);
+    }
 }
 
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
@@ -402,6 +524,9 @@ async function main() {
     check(badOrder.status === 400 && !RAW_NOT_FOUND.test(badOrder.data.message || ""), "Repurchase bad order gives clean 400", badOrder.data.message);
     const badCare = await get("/api/customer-care?customerId=naoexiste0000000", state.adminToken);
     check(badCare.status === 400 && !RAW_NOT_FOUND.test(badCare.data.message || ""), "Customer care bad id gives clean 400", badCare.data.message);
+
+    // ── 12. Real browser check on the live storefront ──
+    await browserCheck(product);
 }
 
 let fatal = null;
