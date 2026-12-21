@@ -121,14 +121,11 @@ async function testCheckout(userId, userToken) {
   assert(tx?.previousValue === balBefore, `previousValue: ${tx?.previousValue}`);
   assert(tx?.newValue === balAfter, `newValue: ${tx?.newValue}`);
 
-  // Purchases award points (+1 per R$10 spent) logged as points_increase
+  // Points are fixed at 10 for every account — a purchase must never award any
+  const ptsAfter = (await get(`/api/collections/users/records/${userId}`, userToken)).data?.points;
+  assert(ptsAfter === 10, `Points fixed at 10 after purchase (got ${ptsAfter})`);
   const ptsTx = (await get(`/api/collections/transactions/records?filter=owner="${userId}"%20%26%26%20type="points_increase"&sort=-created&limit=1`, userToken)).data?.items?.[0];
-  const expPts = Math.floor(product.price / 10);
-  if (expPts > 0) {
-    assert(!!ptsTx && ptsTx.amount === expPts, `Purchase points: +${expPts} (points_increase)`);
-  } else {
-    assert(!ptsTx, `Purchase points: none for R$${product.price} (< R$10)`);
-  }
+  assert(!ptsTx || ptsTx.created < tx.created, `No points_increase logged by this purchase (latest: ${ptsTx?.created ?? "none"})`);
 
   const ords = await get(`/api/collections/orders/records?filter=owner="${userId}"&sort=-created&limit=1`, userToken);
   const order = ords.data?.items?.[0];
