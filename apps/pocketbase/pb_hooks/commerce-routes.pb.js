@@ -268,11 +268,13 @@ routerAdd("POST", "/api/commerce/repurchase-request", function(e) {
     var owner = $app.findRecordById("users", e.auth.id);
     var adminId = owner.getString("adminId");
     if (!adminId) throw new BadRequestError("No administrator assigned");
-    var existing = null;
-    try { existing = $app.findFirstRecordByFilter("repurchases", "order = {:order}", { order: order.id }); } catch(ex) { /* none yet */ }
-    if (existing && existing.getString("status") === "COMPLETED") throw new BadRequestError("Este pedido ja foi recomprado.");
-    if (existing && existing.getString("status") === "PENDING") throw new BadRequestError("Solicitacao de recompra ja enviada.");
     if (order.getString("status") === "repurchased") throw new BadRequestError("Este pedido ja foi recomprado.");
+    var completed = null;
+    try { completed = $app.findFirstRecordByFilter("repurchases", "order = {:order} && status = 'COMPLETED'", { order: order.id }); } catch(ex) { /* none */ }
+    if (completed) throw new BadRequestError("Este pedido ja foi recomprado.");
+    var pending = null;
+    try { pending = $app.findFirstRecordByFilter("repurchases", "order = {:order} && status = 'PENDING'", { order: order.id }); } catch(ex) { /* none */ }
+    if (pending) throw new BadRequestError("Solicitacao de recompra ja enviada.");
     var rep = new Record($app.findCollectionByNameOrId("repurchases"));
     rep.set("owner", e.auth.id); rep.set("admin", adminId); rep.set("order", order.id);
     rep.set("amount", order.getFloat("total")); rep.set("previousVault", owner.getFloat("vault"));
