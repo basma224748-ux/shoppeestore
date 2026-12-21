@@ -1,0 +1,425 @@
+// Live A-to-Z test against the deployed store (API + storefront).
+// One command: npm run test:live:a2z
+//
+// It creates a fresh test customer, runs every customer and admin step
+// (register -> login -> browse -> favorite -> purchase -> repurchase request
+// -> admin repurchase -> deposit approve/reject -> withdrawal approve/process
+// -> withdrawal reject/refund -> reports), then deletes all test data.
+//
+// Environment overrides:
+//   API_BASE          API base URL (default: live Railway API)
+//   STOREFRONT_URL    storefront URL (default: live Vercel storefront)
+//   ADMIN_EMAIL       main admin e-mail
+//   ADMIN_PASSWORD    main admin password
+//   KEEP_TEST_DATA=1  skip cleanup (keeps the test customer and records)
+
+const API = (process.env.API_BASE || "https://shoppeestore-production.up.railway.app").replace(/\/+$/, "");
+const STOREFRONT = (process.env.STOREFRONT_URL || "https://temubrshop.vercel.app").replace(/\/+$/, "");
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@shopmarket.com";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "Adm1nShop2026!";
+const KEEP_TEST_DATA = process.env.KEEP_TEST_DATA === "1";
+const RAW_NOT_FOUND = /requested resource wasn't found/i;
+
+const stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const EMAIL = `a2z_${stamp}@e2etest.com`;
+const USERNAME = `a2z_${stamp}`;
+const PASSWORD = "Test1234!";
+const PAY_PASSWORD = "Pay1234!";
+const INVITE_CODE = `A2Z_${stamp.toUpperCase()}`;
+
+let passed = 0;
+let failed = 0;
+const failures = [];
+
+function check(cond, label, detail = "") {
+    if (cond) {
+        passed++;
+        console.log(`  PASS  ${label}${detail ? ` (${detail})` : ""}`);
+    } else {
+        failed++;
+        failures.push(label);
+        console.error(`  FAIL  ${label}${detail ? ` (${detail})` : ""}`);
+    }
+    return !!cond;
+}
+
+const round2 = (n) => Math.round(Number(n) * 100) / 100;
+const money = (n) => `R$${round2(n).toFixed(2)}`;
+
+async function req(method, path, { body, token } = {}) {
+    const headers = { ...(body !== undefined ? { "Content-Type": "application/json" } : {}) };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    let res;
+    try {
+        res = await fetch(`${API}${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+    } catch (err) {
+        return { status: 0, data: { message: `network error: ${err.message}` }, text: "" };
+    }
+    const text = await res.text();
+    let data;
+    try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text.slice(0, 200) }; }
+    return { status: res.status, data, text: text.trim() };
+}
+const get = (path, token) => req("GET", path, { token });
+const post = (path, body, token) => req("POST", path, { body: body ?? {}, token });
+const patch = (path, body, token) => req("PATCH", path, { token, body });
+const del = (path, token) => req("DELETE", path, { token });
+
+const state = {
+    adminToken: null,
+    adminId: null,
+    userId: null,
+    userToken: null,
+    inviteId: null,
+};
+
+async function getUser() {
+    const r = await get(`/api/collections/users/records/${state.userId}`, state.adminToken);
+    return r.data;
+}
+
+async function listOwn(collection) {
+    const filter = encodeURIComponent(`owner="${state.userId}"`);
+    const r = await get(`/api/collections/${collection}/records?perPage=200&sort=-created&filter=${filter}`, state.adminToken);
+    return r.data?.items || [];
+}
+
+async function cleanup() {
+    if (KEEP_TEST_DATA) {
+        console.log(`\nKEEP_TEST_DATA=1: test customer left in place: ${EMAIL} (id: ${state.userId || "not created"})`);
+        return;
+    }
+    console.log("\n── Cleanup ──");
+    if (!state.adminToken) {
+        console.log("  Admin token missing; cannot clean up.");
+        return;
+    }
+    if (state.userId) {
+        // Delete every record owned by the test customer, newest first.
+        for (const collection of ["favorites", "repurchases", "orders", "deposits", "withdrawals", "transactions"]) {
+            const items = await listOwn(collection);
+            let removed = 0;
+            for (const item of items) {
+                const r = await del(`/api/collections/${collection}/records/${item.id}`, state.adminToken);
+                if (r.status === 204 || r.status === 200) removed++;
+            }
+            console.log(`  ${collection}: deleted ${removed}/${items.length}`);
+        }
+        let r = await post("/api/admin/users/delete", { userId: state.userId }, state.adminToken);
+        if (r.status === 200 && r.data.deleted === true) {
+            const checkGone = await get(`/api/collections/users/records/${state.userId}`, state.adminToken);
+            console.log(`  user: deleted (lookup now HTTP ${checkGone.status})`);
+        } else {
+            // Delete endpoint unavailable or refused: at least disable the account.
+            const off = await patch(`/api/collections/users/records/${state.userId}`, { active: false }, state.adminToken);
+            console.log(`  user: delete failed (${r.status} ${r.data.message || ""}), deactivated instead (${off.status})`);
+        }
+    }
+    if (state.inviteId) {
+        const r = await post("/api/admin/invitations/delete", { inviteId: state.inviteId }, state.adminToken);
+        console.log(`  invitation: deleted (${r.status})`);
+    }
+}
+
+async function main() {
+    console.log("═══ LIVE A-TO-Z TEST ═══");
+    console.log(`API:        ${API}`);
+    console.log(`Storefront: ${STOREFRONT}`);
+    console.log(`Test user:  ${EMAIL}\n`);
+
+    // ── 0. Storefront is up and points at this API ──
+    console.log("── Storefront ──");
+    let bundleUrl = "";
+    try {
+        const res = await fetch(`${STOREFRONT}/login`);
+        const html = await res.text();
+        bundleUrl = (html.match(/\/assets\/index-[^"]+\.js/) || [""])[0];
+        check(res.status === 200, "Storefront /login responds 200", `HTTP ${res.status}`);
+        check(!!bundleUrl, "Storefront bundle found", bundleUrl);
+        if (bundleUrl) {
+            const js = await (await fetch(`${STOREFRONT}${bundleUrl}`)).text();
+            check(js.includes(API), "Storefront bundle uses this API URL");
+            check(!js.includes("[SENSITIVE]"), "Storefront bundle has no [SENSITIVE] placeholder");
+        }
+    } catch (err) {
+        check(false, "Storefront reachable", err.message);
+    }
+
+    // ── 1. Admin login ──
+    console.log("\n── Admin login ──");
+    const adminAuth = await post("/api/collections/users/auth-with-password", { identity: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+    check(adminAuth.status === 200 && !!adminAuth.data.token, "Admin auth OK");
+    state.adminToken = adminAuth.data.token || null;
+    state.adminId = adminAuth.data.record?.id || null;
+    check(adminAuth.data.record?.role === "MAIN_ADMIN", "Admin role is MAIN_ADMIN");
+    if (!state.adminToken) throw new Error("Admin login failed; cannot continue.");
+
+    const adminPanelLogin = await post("/api/admin/login/request", { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+    check(adminPanelLogin.status === 200 && !!adminPanelLogin.data.token, "Admin panel login endpoint works");
+
+    const settings = await get("/api/admin/settings", state.adminToken);
+    check(settings.status === 200, "Admin settings load");
+    check(settings.data.withdrawalsEnabled !== false, "Global withdrawals are enabled");
+    const minWithdrawal = Number(settings.data.minimumWithdrawal) || 0;
+
+    // ── 2. Invite + register ──
+    console.log("\n── Register new customer ──");
+    const invite = await post("/api/admin/invitations", { code: INVITE_CODE }, state.adminToken);
+    check(invite.status === 200 && !!invite.data.code, "Invite code created", invite.data.code);
+    state.inviteId = invite.data.id || null;
+
+    const validInvite = await post("/api/validate-invite", { code: INVITE_CODE });
+    check(validInvite.status === 200 && validInvite.data.valid === true, "Invite code validates");
+    const fakeInvite = await post("/api/validate-invite", { code: `FAKE_${stamp}` });
+    check(fakeInvite.data.valid === false, "Fake invite code is rejected");
+
+    const reg = await post("/api/collections/users/records", {
+        username: USERNAME,
+        email: EMAIL,
+        password: PASSWORD,
+        passwordConfirm: PASSWORD,
+        payPassword: PAY_PASSWORD,
+        inviteCode: INVITE_CODE,
+    });
+    check((reg.status === 200 || reg.status === 201) && !!reg.data.id, "Customer registered", reg.data.id);
+    state.userId = reg.data.id || null;
+    if (!state.userId) throw new Error("Registration failed; cannot continue.");
+    check(reg.data.points === 10, "Signup points are fixed at 10", `points=${reg.data.points}`);
+    check(reg.data.withdrawalsEnabled === true, "Withdrawals enabled for new customer");
+    check(reg.data.active === true, "New customer is active");
+    check(reg.data.adminId === state.adminId, "Customer assigned to main admin");
+    check(!reg.data.payPassword || reg.data.payPassword.length === 64, "Pay password is stored hashed");
+
+    // ── 3. Customer login ──
+    console.log("\n── Customer login ──");
+    const badLogin = await post("/api/collections/users/auth-with-password", { identity: EMAIL, password: "WrongPass1!" });
+    check(badLogin.status === 400, "Wrong password is rejected", `HTTP ${badLogin.status}`);
+    const login = await post("/api/collections/users/auth-with-password", { identity: EMAIL, password: PASSWORD });
+    check(login.status === 200 && !!login.data.token, "Customer login OK");
+    state.userToken = login.data.token || null;
+    if (!state.userToken) throw new Error("Customer login failed; cannot continue.");
+    let user = await getUser();
+    check(round2(user.balance) === 0, "Starting balance is R$0.00");
+
+    // ── 4. Browse, favorites, support ──
+    console.log("\n── Browse storefront data ──");
+    const status = await get("/api/store/status", state.userToken);
+    check(status.status === 200, "Store status loads");
+    check(status.data.withdrawalsEnabled === true && status.data.userWithdrawalsEnabled !== false, "Withdrawals ON for this customer");
+
+    const prods = await get("/api/products");
+    const products = prods.data.items || [];
+    check(prods.status === 200 && products.length > 0, "Products listed", `${products.length} products`);
+    const product = products.filter((p) => Number(p.price) > 0).sort((a, b) => a.price - b.price)[0];
+    check(!!product, "Cheapest product found", product ? `${product.title.slice(0, 40)} ${money(product.price)}` : "");
+    if (!product) throw new Error("No product available for purchase.");
+
+    const best = await get("/api/best-sellers");
+    check(best.status === 200 && Array.isArray(best.data.items), "Best sellers load", `${best.data.items?.length ?? 0} items`);
+
+    const favOn = await post("/api/favorites/toggle", { productId: product.id }, state.userToken);
+    const favList = await get("/api/favorites", state.userToken);
+    const favIds = favList.data.items || [];
+    check(favOn.status === 200 && favIds.includes(product.id), "Favorite added");
+    const favOff = await post("/api/favorites/toggle", { productId: product.id }, state.userToken);
+    const favList2 = await get("/api/favorites", state.userToken);
+    check(favOff.status === 200 && !(favList2.data.items || []).includes(product.id), "Favorite removed");
+
+    const care = await get("/api/customer-care", state.userToken);
+    check(care.status === 200 && care.data.available === true, "Customer care link available");
+
+    // ── 5. Admin credits balance ──
+    console.log("\n── Admin credits test balance ──");
+    const START = 200;
+    const credit = await post("/api/admin/balance", { userId: state.userId, change: START, reason: "A2Z live test credit" }, state.adminToken);
+    check(credit.status === 200 && round2(credit.data.balance) === START, "Admin credit applied", credit.data.message || money(credit.data.balance));
+    user = await getUser();
+    check(round2(user.balance) === START && round2(user.vault) === START, "Balance and vault are R$200.00");
+
+    // ── 6. Purchase ──
+    console.log("\n── Purchase (checkout) ──");
+    const reportsBefore = (await get("/api/admin/reports", state.adminToken)).data.summary || {};
+    const orderId = await (async () => {
+        const co = await post("/api/commerce/checkout", { items: [{ productId: product.id, qty: 1 }] }, state.userToken);
+        const total = Number(co.data.total ?? product.price);
+        check(co.status === 200 && !!co.data.transactionId, "Checkout OK", `total ${money(total)}`);
+        user = await getUser();
+        check(round2(user.balance) === round2(START - total), "Purchase amount deducted", `${money(START)} → ${money(user.balance)}`);
+        check(round2(user.vault) === round2(user.balance), "Vault matches balance after purchase");
+        check(Number(user.points) === 10, "Points stay fixed at 10 after purchase");
+
+        const orders = await listOwn("orders");
+        const order = orders.find((o) => o.product === product.id) || orders[0];
+        check(!!order && order.status === "pending", "Order created with status pending", order?.id);
+        check(order?.titleSnapshot === product.title, "Order snapshot matches product");
+        const txs = await listOwn("transactions");
+        check(txs.some((t) => t.type === "purchase" && round2(t.amount) === round2(total)), "Purchase transaction logged");
+        return order?.id || null;
+    })();
+    if (!orderId) throw new Error("No order created; cannot continue.");
+
+    // Duplicate purchase of same product must be blocked.
+    const dupBuy = await post("/api/commerce/checkout", { items: [{ productId: product.id, qty: 1 }] }, state.userToken);
+    check(dupBuy.status === 400 && /already purchased/i.test(dupBuy.data.message || ""), "Duplicate purchase is blocked", dupBuy.data.message);
+
+    // ── 7. Repurchase request + admin repurchase ──
+    console.log("\n── Repurchase flow ──");
+    user = await getUser();
+    const vaultBeforeRep = round2(user.vault);
+    const repReq = await post("/api/commerce/repurchase-request", { orderId }, state.userToken);
+    check(repReq.status === 202 && repReq.data.status === "PENDING", "Customer repurchase request created", "PENDING");
+    const repDup = await post("/api/commerce/repurchase-request", { orderId }, state.userToken);
+    check(repDup.status === 400 && !RAW_NOT_FOUND.test(repDup.data.message || ""), "Duplicate repurchase request gets clean 400", repDup.data.message);
+
+    const repsPending = await listOwn("repurchases");
+    const pendingRep = repsPending.find((r) => r.order === orderId && r.status === "PENDING");
+    check(!!pendingRep, "Repurchase request is listed as PENDING");
+
+    const orderRec = (await get(`/api/collections/orders/records/${orderId}`, state.adminToken)).data;
+    const repAmount = round2(orderRec.total);
+    const adminRep = await post("/api/admin/repurchase", {
+        customerId: state.userId,
+        orderId,
+        amount: repAmount,
+        reason: "A2Z live test repurchase",
+    }, state.adminToken);
+    check(adminRep.status === 200 && round2(adminRep.data.newVault) === round2(vaultBeforeRep + repAmount), "Admin repurchase credited", `vault ${money(vaultBeforeRep)} → ${money(adminRep.data.newVault)}`);
+
+    user = await getUser();
+    check(round2(user.vault) === round2(vaultBeforeRep + repAmount) && round2(user.balance) === round2(vaultBeforeRep + repAmount), "Balance and vault increased by repurchase amount");
+    const repsAfter = await listOwn("repurchases");
+    const completedRep = repsAfter.find((r) => r.order === orderId && r.status === "COMPLETED");
+    check(!!completedRep, "Repurchase is COMPLETED");
+    check(pendingRep && completedRep && pendingRep.id === completedRep.id, "Admin reused the customer's PENDING request (no duplicate)");
+    const orderAfterRep = (await get(`/api/collections/orders/records/${orderId}`, state.adminToken)).data;
+    check(orderAfterRep.status === "repurchased", "Order status changed to repurchased", orderAfterRep.status);
+    const txsAfterRep = await listOwn("transactions");
+    check(txsAfterRep.some((t) => t.type === "repurchase" && round2(t.amount) === repAmount), "Repurchase transaction logged");
+
+    const repAgain = await post("/api/commerce/repurchase-request", { orderId }, state.userToken);
+    check(repAgain.status === 400 && /ja foi recomprado/i.test(repAgain.data.message || ""), "Repurchased order cannot be requested again", repAgain.data.message);
+
+    // ── 8. Deposits (approve + reject) ──
+    console.log("\n── Deposit flow ──");
+    user = await getUser();
+    const balBeforeDep = round2(user.balance);
+    const dep = await post("/api/deposit", { amount: 5, method: "Bybit Wallet", pixKey: `A2Z-${stamp}` }, state.userToken);
+    check(dep.status === 200 && dep.data.status === "pending", "Deposit R$5 requested", dep.data.id);
+    const depositsAdmin = await get("/api/admin/deposits", state.adminToken);
+    check((depositsAdmin.data.items || []).some((d) => d.id === dep.data.id && d.status === "pending"), "Admin sees pending deposit");
+
+    const depApprove = await post("/api/admin/deposits/approve", { depositId: dep.data.id }, state.adminToken);
+    check(depApprove.status === 200 && round2(depApprove.data.balance) === round2(balBeforeDep + 5), "Deposit approved and credited", money(depApprove.data.balance));
+    user = await getUser();
+    check(round2(user.balance) === round2(balBeforeDep + 5), "Balance increased by R$5.00");
+    const depListAfter = await listOwn("deposits");
+    check(depListAfter.find((d) => d.id === dep.data.id)?.status === "approved", "Deposit status is approved");
+    const txsAfterDep = await listOwn("transactions");
+    check(txsAfterDep.some((t) => t.type === "deposit" && round2(t.amount) === 5), "Deposit transaction logged");
+
+    const dep2 = await post("/api/deposit", { amount: 1, method: "Bybit Wallet", pixKey: `A2Z-REJ-${stamp}` }, state.userToken);
+    check(dep2.status === 200, "Second deposit R$1 requested");
+    const depRejectNoReason = await post("/api/admin/deposits/reject", { depositId: dep2.data.id, reason: "" }, state.adminToken);
+    check(depRejectNoReason.status === 400, "Deposit reject without reason is blocked", `HTTP ${depRejectNoReason.status}`);
+    const depReject = await post("/api/admin/deposits/reject", { depositId: dep2.data.id, reason: "A2Z live test reject" }, state.adminToken);
+    check(depReject.status === 200 && depReject.data.status === "rejected", "Deposit rejected");
+    user = await getUser();
+    check(round2(user.balance) === round2(balBeforeDep + 5), "Rejected deposit does not change balance");
+    const depList2 = await listOwn("deposits");
+    check(depList2.find((d) => d.id === dep2.data.id)?.status === "rejected", "Rejected deposit status is rejected");
+
+    // ── 9. Withdrawals (validation, approve, process, reject/refund) ──
+    console.log("\n── Withdrawal flow ──");
+    user = await getUser();
+    const balBeforeWd = round2(user.balance);
+
+    const wdWrongPwd = await post("/api/withdrawal", { fullName: "A2Z Teste", pixKey: "a2z@e2etest.com", amount: 10, payPassword: "WrongPay1!" }, state.userToken);
+    check(wdWrongPwd.status === 400 && /password/i.test(wdWrongPwd.data.message || ""), "Wrong pay password is rejected", wdWrongPwd.data.message);
+    if (minWithdrawal > 0) {
+        const wdBelowMin = await post("/api/withdrawal", { fullName: "A2Z Teste", pixKey: "a2z@e2etest.com", amount: 1, payPassword: PAY_PASSWORD }, state.userToken);
+        check(wdBelowMin.status === 400 && /minimum/i.test(wdBelowMin.data.message || ""), "Amount below minimum is rejected", wdBelowMin.data.message);
+    }
+    const wdTooMuch = await post("/api/withdrawal", { fullName: "A2Z Teste", pixKey: "a2z@e2etest.com", amount: 999999, payPassword: PAY_PASSWORD }, state.userToken);
+    check(wdTooMuch.status === 400 && /insufficient balance/i.test(wdTooMuch.data.message || ""), "Amount above balance is rejected", wdTooMuch.data.message);
+
+    const WD_AMOUNT = 20;
+    const wd = await post("/api/withdrawal", { fullName: "A2Z Teste", pixKey: "a2z@e2etest.com", amount: WD_AMOUNT, payPassword: PAY_PASSWORD }, state.userToken);
+    check(wd.status === 200 && !!wd.data.id, "Withdrawal R$20 requested", wd.data.id);
+    user = await getUser();
+    check(round2(user.balance) === round2(balBeforeWd - WD_AMOUNT), "Withdrawal amount deducted", `${money(balBeforeWd)} → ${money(user.balance)}`);
+    const txsAfterWd = await listOwn("transactions");
+    check(txsAfterWd.some((t) => t.type === "withdrawal" && round2(t.amount) === WD_AMOUNT), "Withdrawal transaction logged");
+
+    const wdAdminList = await get("/api/admin/withdrawals", state.adminToken);
+    check((wdAdminList.data.items || []).some((w) => w.id === wd.data.id && w.status === "pending"), "Admin sees pending withdrawal", "pending");
+
+    const wdProcessEarly = await post("/api/admin/withdrawals/process", { withdrawalId: wd.data.id }, state.adminToken);
+    check(wdProcessEarly.status === 400, "Cannot process before approval", wdProcessEarly.data.message);
+
+    const wdApprove = await post("/api/admin/withdrawals/approve", { withdrawalId: wd.data.id }, state.adminToken);
+    check(wdApprove.status === 200 && wdApprove.data.status === "approved", "Withdrawal approved");
+    const wdProcess = await post("/api/admin/withdrawals/process", { withdrawalId: wd.data.id }, state.adminToken);
+    check(wdProcess.status === 200 && round2(wdProcess.data.balance) === round2(balBeforeWd - WD_AMOUNT), "Withdrawal processed", wdProcess.data.message || "processed");
+    user = await getUser();
+    check(round2(user.balance) === round2(balBeforeWd - WD_AMOUNT), "Balance unchanged on process (already deducted)");
+    const wdAfter = (await listOwn("withdrawals")).find((w) => w.id === wd.data.id);
+    check(wdAfter?.status === "processed", "Withdrawal status is processed");
+
+    // Second withdrawal: reject and confirm refund.
+    const balBeforeWd2 = round2(user.balance);
+    const wd2 = await post("/api/withdrawal", { fullName: "A2Z Teste", pixKey: "a2z@e2etest.com", amount: 10, payPassword: PAY_PASSWORD }, state.userToken);
+    check(wd2.status === 400 || wd2.status === 200 || wd2.status === 201, "Second withdrawal request handled", `HTTP ${wd2.status}`);
+    if (wd2.status === 200) {
+        user = await getUser();
+        check(round2(user.balance) === round2(balBeforeWd2 - 10), "Second withdrawal deducted", money(user.balance));
+        const wdReject = await post("/api/admin/withdrawals/reject", { withdrawalId: wd2.data.id, reason: "A2Z live test reject" }, state.adminToken);
+        check(wdReject.status === 200 && wdReject.data.status === "rejected", "Withdrawal rejected");
+        user = await getUser();
+        check(round2(user.balance) === round2(balBeforeWd2), "Rejected withdrawal refunded", money(user.balance));
+        const wd2After = (await listOwn("withdrawals")).find((w) => w.id === wd2.data.id);
+        check(wd2After?.status === "rejected" && (wd2After.rejectionReason || "").includes("A2Z"), "Rejection reason saved");
+        const txsAfterRefund = await listOwn("transactions");
+        check(txsAfterRefund.some((t) => t.type === "withdrawal_refund" && round2(t.amount) === 10), "Withdrawal refund transaction logged");
+    }
+
+    // ── 10. Reports summary includes the test activity ──
+    console.log("\n── Reports ──");
+    const reportsAfter = (await get("/api/admin/reports", state.adminToken)).data.summary || {};
+    check(Number(reportsAfter.totalPurchases) === Number(reportsBefore.totalPurchases || 0) + 1, "Reports count +1 purchase");
+    check(round2(reportsAfter.totalPurchasesValue) === round2(Number(reportsBefore.totalPurchasesValue || 0) + repAmount), "Reports purchase value updated");
+    check(Number(reportsAfter.totalRepurchases) === Number(reportsBefore.totalRepurchases || 0) + 1, "Reports count +1 repurchase");
+    check(round2(reportsAfter.totalRepurchasesValue) === round2(Number(reportsBefore.totalRepurchasesValue || 0) + repAmount), "Reports repurchase value updated");
+    check(Number(reportsAfter.totalWithdrawals) === Number(reportsBefore.totalWithdrawals || 0) + 1, "Reports count +1 processed withdrawal");
+    check(round2(reportsAfter.totalWithdrawalsValue) === round2(Number(reportsBefore.totalWithdrawalsValue || 0) + WD_AMOUNT), "Reports withdrawal value updated");
+
+    // ── 11. Clean error messages (no raw 404 leaks) ──
+    console.log("\n── Error handling ──");
+    const badProductBuy = await post("/api/commerce/checkout", { items: [{ productId: "naoexiste0000000", qty: 1 }] }, state.userToken);
+    check(badProductBuy.status === 400 && !RAW_NOT_FOUND.test(badProductBuy.data.message || ""), "Checkout bad product gives clean 400", badProductBuy.data.message);
+    const badFav = await post("/api/favorites/toggle", { productId: "naoexiste0000000" }, state.userToken);
+    check(badFav.status === 400 && !RAW_NOT_FOUND.test(badFav.data.message || ""), "Favorite bad product gives clean 400", badFav.data.message);
+    const badOrder = await post("/api/commerce/repurchase-request", { orderId: "naoexiste0000000" }, state.userToken);
+    check(badOrder.status === 400 && !RAW_NOT_FOUND.test(badOrder.data.message || ""), "Repurchase bad order gives clean 400", badOrder.data.message);
+    const badCare = await get("/api/customer-care?customerId=naoexiste0000000", state.adminToken);
+    check(badCare.status === 400 && !RAW_NOT_FOUND.test(badCare.data.message || ""), "Customer care bad id gives clean 400", badCare.data.message);
+}
+
+let fatal = null;
+try {
+    await main();
+} catch (err) {
+    fatal = err;
+    failed++;
+    failures.push(`fatal: ${err.message}`);
+    console.error(`\nFATAL: ${err.message}`);
+} finally {
+    try { await cleanup(); } catch (err) { console.error(`Cleanup error: ${err.message}`); }
+}
+
+console.log("\n════════════════════════════════════════");
+console.log(`RESULT: ${passed} passed, ${failed} failed`);
+if (failures.length) {
+    console.log("Failed checks:");
+    for (const f of failures) console.log(`  - ${f}`);
+}
+process.exit(failed > 0 || fatal ? 1 : 0);

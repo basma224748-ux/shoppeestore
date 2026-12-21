@@ -1519,6 +1519,29 @@ routerAdd("POST", "/api/admin/users/update", function(e) {
     return e.json(200, { id: rec.id, message: "User updated" });
 });
 
+// ─── Admin: Delete a customer and all owned records (MAIN_ADMIN only) ───
+// Used to clean up automated test accounts; admin accounts are never deleted.
+routerAdd("POST", "/api/admin/users/delete", function(e) {
+    if (e.auth?.getString("role") !== "MAIN_ADMIN") throw new ForbiddenError("Main Admin required");
+    var body = e.requestInfo().body;
+    var userId = String(body.userId || "");
+    if (!userId) throw new BadRequestError("User ID required");
+    var target = null;
+    try { target = $app.findRecordById("users", userId); } catch(ex) { throw new BadRequestError("Customer not found"); }
+    if (target.getBool("isAdmin")) throw new BadRequestError("Cannot delete admin accounts");
+    var owned = ["favorites", "repurchases", "orders", "deposits", "withdrawals", "transactions"];
+    for (var i = 0; i < owned.length; i++) {
+        try {
+            var recs = $app.findRecordsByFilter(owned[i], "owner = {:id}", "", 10000, 0, { id: userId });
+            for (var j = 0; j < recs.length; j++) {
+                try { $app.delete(recs[j]); } catch(ex) { /* skip */ }
+            }
+        } catch(ex) { /* collection or field missing */ }
+    }
+    try { $app.delete(target); } catch(ex) { throw new BadRequestError("Delete failed: " + String(ex.message || ex)); }
+    return e.json(200, { id: userId, deleted: true });
+});
+
 // ─── Admin: List login requests ───
 routerAdd("GET", "/api/admin/login-requests", function(e) {
     if (!e.auth?.getBool("isAdmin")) throw new ForbiddenError("Admin access required");
