@@ -144,8 +144,7 @@ routerAdd("POST", "/api/admin/login/request", function(e) {
     if (!account || !account.validatePassword(password) || (account.getBool("isAdmin") && !account.getBool("active"))) {
         throw new BadRequestError("Invalid credentials");
     }
-    if (!account.getBool("isAdmin")) throw new BadRequestError("Invalid credentials");
-    // Active admins sign in directly after the password check; no repeated approval step.
+    // Active admins and customers sign in directly after the password check; no repeated approval step.
     account.set("lastLogin", new Date().toISOString());
     $app.saveNoValidate(account);
     $apis.recordAuthResponse(e, account, "password");

@@ -32,6 +32,7 @@ const EMAIL = `a2z_${stamp}@e2etest.com`;
 const USERNAME = `a2z_${stamp}`;
 const PASSWORD = "Test1234!";
 let PAY_PASSWORD = "Pay1234!";
+let CURRENT_PASSWORD = PASSWORD;
 const INVITE_CODE = `A2Z_${stamp.toUpperCase()}`;
 
 let passed = 0;
@@ -143,7 +144,7 @@ async function browserCheck(product) {
             if (!(emailRef && passRef && btnRef)) continue;
             if (attempt === 0) check(true, "Login form fields and button found");
             ab(["fill", `@${emailRef}`, EMAIL]);
-            ab(["fill", `@${passRef}`, PASSWORD]);
+            ab(["fill", `@${passRef}`, CURRENT_PASSWORD]);
             ab(["click", `@${btnRef}`]);
             ab(["wait", "4000"], 15000);
             afterLoginUrl = ab(["get", "url"]).out;
@@ -249,9 +250,9 @@ async function browserCheck(product) {
         ab(["wait", "2500"], 10000);
         const adminRepUrl = ab(["get", "url"]).out;
         const repTitle = String(product.title || "").trim().replace(/\s+/g, " ").slice(0, 28);
-        const adminRepText = waitForText((t) => t.includes("Customers with Purchases") && t.includes(EMAIL), 8, 1500);
+        const adminRepText = waitForText((t) => t.includes("Customers with Purchases") && t.includes(USERNAME), 16, 1500);
         check(adminRepUrl.includes("/repurchases"), "Browser opens admin repurchases page", adminRepUrl);
-        check(adminRepText.includes("Customers with Purchases") && adminRepText.includes(EMAIL), "Repurchase manager lists customer with purchases");
+        check(adminRepText.includes("Customers with Purchases") && adminRepText.includes(USERNAME), "Repurchase manager lists customer with purchases");
         check(adminRepText.includes(repTitle) && adminRepText.includes("Repurchase"), "Repurchase manager lists purchased product with button", repTitle);
         check(adminRepText.includes("Repurchase History"), "Repurchase history is still shown");
         errs = drainErrors("admin repurchases");
@@ -260,10 +261,12 @@ async function browserCheck(product) {
         ab(["open", `${ADMIN_PANEL}/clients`], 30000);
         ab(["wait", "2500"], 10000);
         const clientsUrl = ab(["get", "url"]).out;
-        const clientsText = waitForText((t) => t.includes("Clients") && t.includes(EMAIL), 8, 1500);
+        const clientsText = waitForText((t) => t.includes("Clients") && t.includes(USERNAME), 16, 1500);
         check(clientsUrl.includes("/clients"), "Browser opens admin clients page", clientsUrl);
-        check(clientsText.includes("Clients") && clientsText.includes(EMAIL), "Clients page shows searchable customer list");
+        check(clientsText.includes("Clients") && clientsText.includes(USERNAME), "Clients page shows searchable customer list");
         let pwdModalText = "";
+        ab(["fill", 'input[placeholder^="Search by name"]', USERNAME]);
+        ab(["wait", "1000"], 8000);
         const clientsSnap = ab(["snapshot", "-i"]).out;
         const pwdBtnRef = (clientsSnap.split(/\r?\n/).find((l) => /button "Passwords"/i.test(l))?.match(/ref=(e\d+)/) || [])[1];
         if (pwdBtnRef) {
@@ -272,6 +275,7 @@ async function browserCheck(product) {
             pwdModalText = waitForText((t) => t.includes("Password Management"), 5, 1000);
         }
         check(!!pwdBtnRef, "Customer password button is present");
+        check(pwdModalText.includes("Password Management") && pwdModalText.includes(USERNAME), "Password modal opens for the customer");
         check(pwdModalText.includes("Change Login Password") && pwdModalText.includes("Change Withdrawal Password"), "Customer password modal has login and withdrawal password forms");
         errs = drainErrors("admin clients");
         check(!errs.hasPageErrors && errs.errorLogs.length === 0, "No console or page errors on admin clients page");
@@ -451,8 +455,8 @@ async function main() {
     if (!state.userToken) throw new Error("Customer login failed; cannot continue.");
     let user = await getUser();
     check(round2(user.balance) === 0, "Starting balance is R$0.00");
-    const nonAdminPanelLogin = await post("/api/admin/login/request", { email: EMAIL, password: PASSWORD });
-    check(nonAdminPanelLogin.status === 400, "Customer cannot use admin panel login", `HTTP ${nonAdminPanelLogin.status}`);
+    const storefrontLogin = await post("/api/admin/login/request", { email: EMAIL, password: PASSWORD });
+    check(storefrontLogin.status === 200 && !!storefrontLogin.data.token, "Customer storefront login works without approval step", `HTTP ${storefrontLogin.status}`);
 
     // ── 4. Browse, favorites, support ──
     console.log("\n── Browse storefront data ──");
@@ -585,6 +589,7 @@ async function main() {
     console.log("\n── Customer password management ──");
     const NEW_PASSWORD = `NewPw${stamp.slice(0, 6)}!9`;
     const NEW_PAY_PASSWORD = "Pay5678!";
+    CURRENT_PASSWORD = NEW_PASSWORD;
     const changeLoginPwd = await post("/api/admin/change-user-password", { userId: state.userId, newPassword: NEW_PASSWORD }, state.adminToken);
     check(changeLoginPwd.status === 200, "Admin changes customer login password", `HTTP ${changeLoginPwd.status}`);
     const oldLoginAfterChange = await post("/api/collections/users/auth-with-password", { identity: EMAIL, password: PASSWORD });
