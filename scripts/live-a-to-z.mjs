@@ -272,10 +272,10 @@ async function browserCheck(product) {
         if (pwdBtnRef) {
             ab(["click", `@${pwdBtnRef}`]);
             ab(["wait", "1000"], 8000);
-            pwdModalText = waitForText((t) => t.includes("Password Management"), 5, 1000);
+            pwdModalText = waitForText((t) => /password management/i.test(t), 5, 1000);
         }
         check(!!pwdBtnRef, "Customer password button is present");
-        check(pwdModalText.includes("Password Management") && pwdModalText.includes(USERNAME), "Password modal opens for the customer");
+        check(/password management/i.test(pwdModalText) && pwdModalText.includes(USERNAME), "Password modal opens for the customer");
         check(pwdModalText.includes("Change Login Password") && pwdModalText.includes("Change Withdrawal Password"), "Customer password modal has login and withdrawal password forms");
         errs = drainErrors("admin clients");
         check(!errs.hasPageErrors && errs.errorLogs.length === 0, "No console or page errors on admin clients page");
