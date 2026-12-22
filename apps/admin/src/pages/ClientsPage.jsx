@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import pb from '@/lib/pocketbaseClient';
 import AdminLayout from '@/components/AdminLayout';
 import { money, formatDate } from '@/lib/utils';
-import { Search, X, Eye, WalletCards, Ticket, RefreshCw, ToggleLeft, ToggleRight } from 'lucide-react';
+import { Search, X, Eye, WalletCards, Ticket, RefreshCw, ToggleLeft, ToggleRight, KeyRound } from 'lucide-react';
 
 const ClientsPage = () => {
 	const [users, setUsers] = useState([]);
@@ -14,6 +14,12 @@ const ClientsPage = () => {
 	const [selectedClient, setSelectedClient] = useState(null);
 	const [clientHistory, setClientHistory] = useState({ transactions: [], orders: [], withdrawals: [], repurchases: [] });
 	const [historyTab, setHistoryTab] = useState('transactions');
+	const [passwordModal, setPasswordModal] = useState(null);
+	const [loginPwdForm, setLoginPwdForm] = useState({ password: '', confirm: '' });
+	const [payPwdForm, setPayPwdForm] = useState({ password: '', confirm: '' });
+	const [pwdBusy, setPwdBusy] = useState('');
+	const [pwdError, setPwdError] = useState('');
+	const [pwdSuccess, setPwdSuccess] = useState('');
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -91,6 +97,101 @@ const ClientsPage = () => {
 		}
 	};
 
+	const openPasswordModal = (user) => {
+		setPasswordModal(user);
+		setLoginPwdForm({ password: '', confirm: '' });
+		setPayPwdForm({ password: '', confirm: '' });
+		setPwdError('');
+		setPwdSuccess('');
+	};
+
+	const changeLoginPassword = async (e) => {
+		e.preventDefault();
+		if (!passwordModal) return;
+		setPwdError('');
+		setPwdSuccess('');
+		if (loginPwdForm.password.length < 8) { setPwdError('Login password must be at least 8 characters.'); return; }
+		if (loginPwdForm.password !== loginPwdForm.confirm) { setPwdError('Login passwords do not match.'); return; }
+		setPwdBusy('login');
+		try {
+			await pb.send('/api/admin/change-user-password', {
+				method: 'POST',
+				body: { userId: passwordModal.id, newPassword: loginPwdForm.password },
+			});
+			setLoginPwdForm({ password: '', confirm: '' });
+			setPwdSuccess('Login password changed successfully.');
+		} catch (err) {
+			setPwdError(err?.response?.message || err?.message || 'Failed to change login password');
+		} finally {
+			setPwdBusy('');
+		}
+	};
+
+	const changeWithdrawalPassword = async (e) => {
+		e.preventDefault();
+		if (!passwordModal) return;
+		setPwdError('');
+		setPwdSuccess('');
+		if (!payPwdForm.password) { setPwdError('Withdrawal password is required.'); return; }
+		if (payPwdForm.password !== payPwdForm.confirm) { setPwdError('Withdrawal passwords do not match.'); return; }
+		setPwdBusy('pay');
+		try {
+			await pb.send('/api/admin/change-user-pay-password', {
+				method: 'POST',
+				body: { userId: passwordModal.id, newPayPassword: payPwdForm.password },
+			});
+			setPayPwdForm({ password: '', confirm: '' });
+			setPwdSuccess('Withdrawal password changed successfully.');
+		} catch (err) {
+			setPwdError(err?.response?.message || err?.message || 'Failed to change withdrawal password');
+		} finally {
+			setPwdBusy('');
+		}
+	};
+
+	const passwordModalEl = passwordModal && (
+		<div className="fixed inset-0 z-[60] grid place-items-center bg-foreground/25 p-4">
+			<div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-border bg-white p-5 shadow-xl">
+				<div className="flex items-start justify-between">
+					<div>
+						<p className="text-xs font-bold uppercase tracking-wider text-primary">Password Management</p>
+						<p className="mt-1 text-sm font-bold">{passwordModal.username || passwordModal.email}</p>
+						<p className="text-xs text-muted-foreground">{passwordModal.email}</p>
+					</div>
+					<button type="button" onClick={() => setPasswordModal(null)}><X className="h-5 w-5 text-muted-foreground" /></button>
+				</div>
+				{pwdError && <p className="mt-3 rounded-lg bg-red-50 p-2 text-xs font-bold text-red-600">{pwdError}</p>}
+				{pwdSuccess && <p className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs font-bold text-emerald-700">{pwdSuccess}</p>}
+				<form onSubmit={changeLoginPassword} className="mt-4 space-y-2 border-t border-border pt-4">
+					<h3 className="text-sm font-bold">Change Login Password</h3>
+					<input required type="password" minLength={8} placeholder="New login password (min 8 chars)" autoComplete="new-password"
+						value={loginPwdForm.password} onChange={(e) => setLoginPwdForm({ ...loginPwdForm, password: e.target.value })}
+						className="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-primary" />
+					<input required type="password" placeholder="Confirm new login password" autoComplete="new-password"
+						value={loginPwdForm.confirm} onChange={(e) => setLoginPwdForm({ ...loginPwdForm, confirm: e.target.value })}
+						className="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-primary" />
+					<button type="submit" disabled={pwdBusy === 'login'}
+						className="w-full rounded-xl brand-gradient py-2.5 text-sm font-bold text-white disabled:opacity-60">
+						{pwdBusy === 'login' ? 'Saving...' : 'Update Login Password'}
+					</button>
+				</form>
+				<form onSubmit={changeWithdrawalPassword} className="mt-4 space-y-2 border-t border-border pt-4">
+					<h3 className="text-sm font-bold">Change Withdrawal Password</h3>
+					<input required type="password" placeholder="New withdrawal password" autoComplete="new-password"
+						value={payPwdForm.password} onChange={(e) => setPayPwdForm({ ...payPwdForm, password: e.target.value })}
+						className="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-primary" />
+					<input required type="password" placeholder="Confirm new withdrawal password" autoComplete="new-password"
+						value={payPwdForm.confirm} onChange={(e) => setPayPwdForm({ ...payPwdForm, confirm: e.target.value })}
+						className="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-primary" />
+					<button type="submit" disabled={pwdBusy === 'pay'}
+						className="w-full rounded-xl bg-primary py-2.5 text-sm font-bold text-white disabled:opacity-60">
+						{pwdBusy === 'pay' ? 'Saving...' : 'Update Withdrawal Password'}
+					</button>
+				</form>
+			</div>
+		</div>
+	);
+
 	if (selectedClient) {
 		const client = users.find((u) => u.id === selectedClient);
 		return (
@@ -106,9 +207,10 @@ const ClientsPage = () => {
 							<div className="rounded-xl bg-primary/10 p-3 text-center"><p className="text-xs text-muted-foreground">Points</p><p className="text-lg font-extrabold text-primary">{client?.points || 0}</p></div>
 							<div className="rounded-xl bg-primary/10 p-3 text-center"><p className="text-xs text-muted-foreground">Purchases</p><p className="text-lg font-extrabold text-primary">{clientHistory.orders.length}</p></div>
 						</div>
-						<div className="mt-3 flex gap-2">
+						<div className="mt-3 flex flex-wrap gap-2">
 							<button onClick={() => setBalanceModal({ user: client, field: 'balance' })} className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white">Adjust Balance</button>
 							<button onClick={() => setBalanceModal({ user: client, field: 'points' })} className="rounded-xl border border-border px-4 py-2 text-xs font-bold hover:bg-secondary">Adjust Points</button>
+							<button onClick={() => openPasswordModal(client)} className="flex items-center gap-1 rounded-xl border border-border px-4 py-2 text-xs font-bold hover:bg-secondary"><KeyRound className="h-3.5 w-3.5" /> Passwords</button>
 						</div>
 					</div>
 					<div className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-white p-1">
@@ -147,6 +249,7 @@ const ClientsPage = () => {
 						{clientHistory[historyTab].length === 0 && <p className="py-6 text-center text-xs text-muted-foreground">No records.</p>}
 					</div>
 				</div>
+				{passwordModalEl}
 				{balanceModal && (
 					<div className="fixed inset-0 z-[60] grid place-items-center bg-foreground/25 p-4">
 						<form onSubmit={submitValueChange} className="w-full max-w-md rounded-2xl border border-border bg-white p-5 shadow-xl">
@@ -219,11 +322,13 @@ const ClientsPage = () => {
 									<button onClick={() => loadClientHistory(u.id)} className="rounded-lg border border-border p-2 hover:bg-secondary" title="View"><Eye className="h-4 w-4" /></button>
 									<button onClick={() => setBalanceModal({ user: u, field: 'balance' })} className="rounded-lg border border-border p-2 hover:bg-secondary" title="Balance"><WalletCards className="h-4 w-4" /></button>
 									<button onClick={() => setBalanceModal({ user: u, field: 'points' })} className="rounded-lg border border-border p-2 hover:bg-secondary" title="Points"><Ticket className="h-4 w-4" /></button>
+									<button onClick={() => openPasswordModal(u)} className="rounded-lg border border-border p-2 hover:bg-secondary" title="Passwords"><KeyRound className="h-4 w-4" /></button>
 								</div>
 							</div>
 						))}
 					</div>
 				)}
+			{passwordModalEl}
 			</div>
 		</AdminLayout>
 	);

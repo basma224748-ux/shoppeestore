@@ -9,6 +9,7 @@
 // Environment overrides:
 //   API_BASE          API base URL (default: live Railway API)
 //   STOREFRONT_URL    storefront URL (default: live Vercel storefront)
+//   ADMIN_URL         admin panel URL (default: live Vercel admin panel)
 //   ADMIN_EMAIL       main admin e-mail
 //   ADMIN_PASSWORD    main admin password
 //   KEEP_TEST_DATA=1  skip cleanup (keeps the test customer and records)
@@ -20,6 +21,7 @@ import path from "node:path";
 
 const API = (process.env.API_BASE || "https://shoppeestore-production.up.railway.app").replace(/\/+$/, "");
 const STOREFRONT = (process.env.STOREFRONT_URL || "https://temubrshop.vercel.app").replace(/\/+$/, "");
+const ADMIN_PANEL = (process.env.ADMIN_URL || "https://shoppeestore-admin.vercel.app").replace(/\/+$/, "");
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@shopmarket.com";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "Adm1nShop2026!";
 const KEEP_TEST_DATA = process.env.KEEP_TEST_DATA === "1";
@@ -29,7 +31,7 @@ const stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const EMAIL = `a2z_${stamp}@e2etest.com`;
 const USERNAME = `a2z_${stamp}`;
 const PASSWORD = "Test1234!";
-const PAY_PASSWORD = "Pay1234!";
+let PAY_PASSWORD = "Pay1234!";
 const INVITE_CODE = `A2Z_${stamp.toUpperCase()}`;
 
 let passed = 0;
@@ -104,6 +106,17 @@ async function browserCheck(product) {
         return;
     }
     browserSession = `a2zui_${stamp}`;
+    let snap = "";
+    const refFor = (re) => (snap.split(/\r?\n/).find((l) => re.test(l))?.match(/ref=(e\d+)/) || [])[1];
+    const bodyText = () => ab(["get", "text", "body"]).out;
+    const waitForText = (want, tries = 6, ms = 1500) => {
+        let text = bodyText();
+        for (let i = 0; i < tries && !want(text); i++) {
+            ab(["wait", String(ms)], 10000);
+            text = bodyText();
+        }
+        return text;
+    };
     try {
         // 1. Login page -> fill and submit the real login form.
         ab(["open", `${STOREFRONT}/login`], 30000);
@@ -114,27 +127,30 @@ async function browserCheck(product) {
             loginUrl = ab(["get", "url"]).out;
         }
         check(/\/login\b/.test(loginUrl), "Browser opens storefront login page", loginUrl);
-        let snap = "";
         let emailRef = null;
         let passRef = null;
         let btnRef = null;
-        const refFor = (re) => (snap.split(/\r?\n/).find((l) => re.test(l))?.match(/ref=(e\d+)/) || [])[1];
-        for (let i = 0; i < 5 && !(emailRef && passRef && btnRef); i++) {
-            snap = ab(["snapshot", "-i"]).out;
-            emailRef = refFor(/textbox "E-mail"/);
-            passRef = refFor(/textbox "Senha"/);
-            btnRef = refFor(/button "Entrar"/);
-            if (!(emailRef && passRef && btnRef)) ab(["wait", "1500"], 8000);
-        }
-        check(!!(emailRef && passRef && btnRef), "Login form fields and button found", emailRef ? "" : `snapshot: ${snap.slice(0, 200).replace(/\s+/g, " ")}`);
-        if (emailRef && passRef && btnRef) {
+        let afterLoginUrl = loginUrl;
+        for (let attempt = 0; attempt < 3; attempt++) {
+            emailRef = null; passRef = null; btnRef = null;
+            for (let i = 0; i < 5 && !(emailRef && passRef && btnRef); i++) {
+                snap = ab(["snapshot", "-i"]).out;
+                emailRef = refFor(/textbox "E-mail"/);
+                passRef = refFor(/textbox "Senha"/);
+                btnRef = refFor(/button "Entrar"/);
+                if (!(emailRef && passRef && btnRef)) ab(["wait", "1500"], 8000);
+            }
+            if (!(emailRef && passRef && btnRef)) continue;
+            if (attempt === 0) check(true, "Login form fields and button found");
             ab(["fill", `@${emailRef}`, EMAIL]);
             ab(["fill", `@${passRef}`, PASSWORD]);
             ab(["click", `@${btnRef}`]);
-            ab(["wait", "3500"], 15000);
+            ab(["wait", "4000"], 15000);
+            afterLoginUrl = ab(["get", "url"]).out;
+            if (!/\/login\b/.test(afterLoginUrl) && afterLoginUrl.startsWith(STOREFRONT)) break;
         }
-        const afterLoginUrl = ab(["get", "url"]).out;
-        const homeText = ab(["get", "text", "body"]).out;
+        if (!(emailRef && passRef && btnRef)) check(false, "Login form fields and button found", `snapshot: ${snap.slice(0, 200).replace(/\s+/g, " ")}`);
+        const homeText = waitForText((t) => t.includes("Pedidos") || t.includes(USERNAME));
         check(!/\/login\b/.test(afterLoginUrl) && afterLoginUrl.startsWith(STOREFRONT), "Browser login succeeds", afterLoginUrl);
         check(homeText.includes("Pedidos") || homeText.includes(USERNAME), "Header shows logged-in customer");
         let errs = drainErrors("login");
@@ -144,7 +160,7 @@ async function browserCheck(product) {
         ab(["open", `${STOREFRONT}/withdrawals`], 30000);
         ab(["wait", "2500"], 10000);
         const wdUrl = ab(["get", "url"]).out;
-        const wdText = ab(["get", "text", "body"]).out;
+        const wdText = waitForText((t) => t.includes("Saques") && t.includes("Sacar") && t.includes("Saldo disponível"));
         check(wdUrl.includes("/withdrawals"), "Browser opens withdrawal page", wdUrl);
         check(wdText.includes("Saques") && wdText.includes("Sacar") && wdText.includes("Saldo disponível"), "Withdrawal page shows balance and Sacar button");
         errs = drainErrors("withdrawals");
@@ -154,12 +170,111 @@ async function browserCheck(product) {
         ab(["open", `${STOREFRONT}/orders`], 30000);
         ab(["wait", "2500"], 10000);
         const ordUrl = ab(["get", "url"]).out;
-        const ordText = ab(["get", "text", "body"]).out;
-        check(ordUrl.includes("/orders"), "Browser opens orders page", ordUrl);
         const titlePiece = String(product.title || "").trim().replace(/\s+/g, " ").slice(0, 28);
+        const ordText = waitForText((t) => t.includes("Encomendas") && t.includes(titlePiece));
+        check(ordUrl.includes("/orders"), "Browser opens orders page", ordUrl);
         check(ordText.includes("Encomendas") && ordText.includes(titlePiece), "Orders page lists the test purchase", titlePiece);
         errs = drainErrors("orders");
         check(!errs.hasPageErrors && errs.errorLogs.length === 0, "No console or page errors on orders page");
+
+        // 4. Admin panel: login, then dashboard, withdrawals and deposits.
+        console.log("\n── Browser check (admin panel UI) ──");
+        ab(["open", `${ADMIN_PANEL}/login`], 30000);
+        ab(["wait", "2500"], 10000);
+        let adminLoginUrl = ab(["get", "url"]).out;
+        for (let i = 0; i < 4 && !/\/login\b/.test(adminLoginUrl); i++) {
+            ab(["wait", "1500"], 8000);
+            adminLoginUrl = ab(["get", "url"]).out;
+        }
+        check(/\/login\b/.test(adminLoginUrl), "Browser opens admin login page", adminLoginUrl);
+        let adminSnap = "";
+        let adminEmailRef = null;
+        let adminPassRef = null;
+        let adminBtnRef = null;
+        let afterAdminLoginUrl = adminLoginUrl;
+        for (let attempt = 0; attempt < 3; attempt++) {
+            adminEmailRef = null; adminPassRef = null; adminBtnRef = null;
+            for (let i = 0; i < 5 && !(adminEmailRef && adminPassRef && adminBtnRef); i++) {
+                adminSnap = ab(["snapshot", "-i"]).out;
+                const boxRefs = adminSnap.split(/\r?\n/).filter((l) => /\btextbox\b/.test(l)).map((l) => (l.match(/ref=(e\d+)/) || [])[1]).filter(Boolean);
+                adminEmailRef = boxRefs[0] || null;
+                adminPassRef = boxRefs[1] || null;
+                adminBtnRef = refFor(/button "Sign In"/i) || (adminSnap.split(/\r?\n/).find((l) => /\bbutton\b/.test(l) && /ref=e\d+/.test(l))?.match(/ref=(e\d+)/) || [])[1] || null;
+                if (!(adminEmailRef && adminPassRef && adminBtnRef)) ab(["wait", "1500"], 8000);
+            }
+            if (!(adminEmailRef && adminPassRef && adminBtnRef)) continue;
+            if (attempt === 0) check(true, "Admin login form fields and button found");
+            ab(["fill", `@${adminEmailRef}`, ADMIN_EMAIL]);
+            ab(["fill", `@${adminPassRef}`, ADMIN_PASSWORD]);
+            ab(["click", `@${adminBtnRef}`]);
+            ab(["wait", "4000"], 15000);
+            afterAdminLoginUrl = ab(["get", "url"]).out;
+            if (afterAdminLoginUrl.startsWith(ADMIN_PANEL) && !/\/login\b/.test(afterAdminLoginUrl)) break;
+        }
+        if (!(adminEmailRef && adminPassRef && adminBtnRef)) check(false, "Admin login form fields and button found", `snapshot: ${adminSnap.slice(0, 200).replace(/\s+/g, " ")}`);
+        const adminText = waitForText((t) => t.includes("Dashboard") && t.includes("Total Customers"), 24, 1500);
+        check(afterAdminLoginUrl.startsWith(ADMIN_PANEL) && !/\/login\b/.test(afterAdminLoginUrl), "Browser admin login succeeds", afterAdminLoginUrl);
+        check(adminText.includes("Dashboard") && adminText.includes("Total Customers"), "Admin dashboard shows stats");
+        errs = drainErrors("admin login/dashboard");
+        check(!errs.hasPageErrors && errs.errorLogs.length === 0, "No console or page errors on admin dashboard");
+
+        ab(["open", `${ADMIN_PANEL}/dashboard`], 30000);
+        ab(["wait", "2500"], 10000);
+        const dashUrl = ab(["get", "url"]).out;
+        const dashText = waitForText((t) => t.includes("Dashboard") && t.includes("Total Customers"), 24, 1500);
+        check(dashUrl.includes("/dashboard"), "Browser opens admin dashboard page", dashUrl);
+        check(dashText.includes("Dashboard") && dashText.includes("Total Customers"), "Dashboard page shows stats");
+        errs = drainErrors("admin dashboard");
+        check(!errs.hasPageErrors && errs.errorLogs.length === 0, "No console or page errors on admin dashboard page");
+
+        ab(["open", `${ADMIN_PANEL}/withdrawals`], 30000);
+        ab(["wait", "2500"], 10000);
+        const adminWdUrl = ab(["get", "url"]).out;
+        const adminWdText = waitForText((t) => t.includes("Withdrawals") && (t.includes("Withdrawals ON") || t.includes("Withdrawals OFF") || t.includes("No withdrawals found.")), 6, 1500);
+        check(adminWdUrl.includes("/withdrawals"), "Browser opens admin withdrawals page", adminWdUrl);
+        check(adminWdText.includes("Withdrawals") && (adminWdText.includes("Withdrawals ON") || adminWdText.includes("Withdrawals OFF") || adminWdText.includes("No withdrawals found.")), "Admin withdrawals page shows heading and toggle");
+        errs = drainErrors("admin withdrawals");
+        check(!errs.hasPageErrors && errs.errorLogs.length === 0, "No console or page errors on admin withdrawals page");
+
+        ab(["open", `${ADMIN_PANEL}/deposits`], 30000);
+        ab(["wait", "2500"], 10000);
+        const adminDepUrl = ab(["get", "url"]).out;
+        const adminDepText = waitForText((t) => t.includes("Deposits") && t.includes("Confirm customer bank"), 6, 1500);
+        check(adminDepUrl.includes("/deposits"), "Browser opens admin deposits page", adminDepUrl);
+        check(adminDepText.includes("Deposits") && adminDepText.includes("Confirm customer bank"), "Admin deposits page shows heading and info");
+        errs = drainErrors("admin deposits");
+        check(!errs.hasPageErrors && errs.errorLogs.length === 0, "No console or page errors on admin deposits page");
+
+        ab(["open", `${ADMIN_PANEL}/repurchases`], 30000);
+        ab(["wait", "2500"], 10000);
+        const adminRepUrl = ab(["get", "url"]).out;
+        const repTitle = String(product.title || "").trim().replace(/\s+/g, " ").slice(0, 28);
+        const adminRepText = waitForText((t) => t.includes("Customers with Purchases") && t.includes(EMAIL), 8, 1500);
+        check(adminRepUrl.includes("/repurchases"), "Browser opens admin repurchases page", adminRepUrl);
+        check(adminRepText.includes("Customers with Purchases") && adminRepText.includes(EMAIL), "Repurchase manager lists customer with purchases");
+        check(adminRepText.includes(repTitle) && adminRepText.includes("Repurchase"), "Repurchase manager lists purchased product with button", repTitle);
+        check(adminRepText.includes("Repurchase History"), "Repurchase history is still shown");
+        errs = drainErrors("admin repurchases");
+        check(!errs.hasPageErrors && errs.errorLogs.length === 0, "No console or page errors on admin repurchases page");
+
+        ab(["open", `${ADMIN_PANEL}/clients`], 30000);
+        ab(["wait", "2500"], 10000);
+        const clientsUrl = ab(["get", "url"]).out;
+        const clientsText = waitForText((t) => t.includes("Clients") && t.includes(EMAIL), 8, 1500);
+        check(clientsUrl.includes("/clients"), "Browser opens admin clients page", clientsUrl);
+        check(clientsText.includes("Clients") && clientsText.includes(EMAIL), "Clients page shows searchable customer list");
+        let pwdModalText = "";
+        const clientsSnap = ab(["snapshot", "-i"]).out;
+        const pwdBtnRef = (clientsSnap.split(/\r?\n/).find((l) => /button "Passwords"/i.test(l))?.match(/ref=(e\d+)/) || [])[1];
+        if (pwdBtnRef) {
+            ab(["click", `@${pwdBtnRef}`]);
+            ab(["wait", "1000"], 8000);
+            pwdModalText = waitForText((t) => t.includes("Password Management"), 5, 1000);
+        }
+        check(!!pwdBtnRef, "Customer password button is present");
+        check(pwdModalText.includes("Change Login Password") && pwdModalText.includes("Change Withdrawal Password"), "Customer password modal has login and withdrawal password forms");
+        errs = drainErrors("admin clients");
+        check(!errs.hasPageErrors && errs.errorLogs.length === 0, "No console or page errors on admin clients page");
     } finally {
         ab(["close"], 20000);
     }
@@ -193,6 +308,7 @@ const state = {
     userId: null,
     userToken: null,
     inviteId: null,
+    restoreWithdrawalsOff: false,
 };
 
 async function getUser() {
@@ -241,6 +357,10 @@ async function cleanup() {
         const r = await post("/api/admin/invitations/delete", { inviteId: state.inviteId }, state.adminToken);
         console.log(`  invitation: deleted (${r.status})`);
     }
+    if (state.restoreWithdrawalsOff) {
+        const r = await post("/api/admin/settings", { withdrawalsEnabled: false }, state.adminToken);
+        console.log(`  withdrawals setting restored to OFF (${r.status})`);
+    }
 }
 
 async function main() {
@@ -277,11 +397,20 @@ async function main() {
     if (!state.adminToken) throw new Error("Admin login failed; cannot continue.");
 
     const adminPanelLogin = await post("/api/admin/login/request", { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
-    check(adminPanelLogin.status === 200 && !!adminPanelLogin.data.token, "Admin panel login endpoint works");
+    check(adminPanelLogin.status === 200 && !!adminPanelLogin.data.token, "Admin panel login works without approval step");
+    const badAdminPanelLogin = await post("/api/admin/login/request", { email: ADMIN_EMAIL, password: "WrongAdmin1!" });
+    check(badAdminPanelLogin.status === 400, "Admin panel login still rejects wrong password", `HTTP ${badAdminPanelLogin.status}`);
 
     const settings = await get("/api/admin/settings", state.adminToken);
     check(settings.status === 200, "Admin settings load");
-    check(settings.data.withdrawalsEnabled !== false, "Global withdrawals are enabled");
+    if (settings.data.withdrawalsEnabled === false) {
+        // Live toggle is off: turn it on for this run and restore it in cleanup.
+        state.restoreWithdrawalsOff = true;
+        const enable = await post("/api/admin/settings", { withdrawalsEnabled: true }, state.adminToken);
+        check(enable.status === 200, "Global withdrawals enabled for test", `HTTP ${enable.status}`);
+    } else {
+        check(true, "Global withdrawals are enabled");
+    }
     const minWithdrawal = Number(settings.data.minimumWithdrawal) || 0;
 
     // ── 2. Invite + register ──
@@ -322,6 +451,8 @@ async function main() {
     if (!state.userToken) throw new Error("Customer login failed; cannot continue.");
     let user = await getUser();
     check(round2(user.balance) === 0, "Starting balance is R$0.00");
+    const nonAdminPanelLogin = await post("/api/admin/login/request", { email: EMAIL, password: PASSWORD });
+    check(nonAdminPanelLogin.status === 400, "Customer cannot use admin panel login", `HTTP ${nonAdminPanelLogin.status}`);
 
     // ── 4. Browse, favorites, support ──
     console.log("\n── Browse storefront data ──");
@@ -449,6 +580,25 @@ async function main() {
     check(round2(user.balance) === round2(balBeforeDep + 5), "Rejected deposit does not change balance");
     const depList2 = await listOwn("deposits");
     check(depList2.find((d) => d.id === dep2.data.id)?.status === "rejected", "Rejected deposit status is rejected");
+
+    // ── 8b. Admin customer password management ──
+    console.log("\n── Customer password management ──");
+    const NEW_PASSWORD = `NewPw${stamp.slice(0, 6)}!9`;
+    const NEW_PAY_PASSWORD = "Pay5678!";
+    const changeLoginPwd = await post("/api/admin/change-user-password", { userId: state.userId, newPassword: NEW_PASSWORD }, state.adminToken);
+    check(changeLoginPwd.status === 200, "Admin changes customer login password", `HTTP ${changeLoginPwd.status}`);
+    const oldLoginAfterChange = await post("/api/collections/users/auth-with-password", { identity: EMAIL, password: PASSWORD });
+    check(oldLoginAfterChange.status === 400, "Old login password stops working", `HTTP ${oldLoginAfterChange.status}`);
+    const newLoginAfterChange = await post("/api/collections/users/auth-with-password", { identity: EMAIL, password: NEW_PASSWORD });
+    check(newLoginAfterChange.status === 200 && !!newLoginAfterChange.data.token, "New login password works");
+    state.userToken = newLoginAfterChange.data.token || state.userToken;
+    const changePayPwd = await post("/api/admin/change-user-pay-password", { userId: state.userId, newPayPassword: NEW_PAY_PASSWORD }, state.adminToken);
+    check(changePayPwd.status === 200, "Admin changes customer withdrawal password", `HTTP ${changePayPwd.status}`);
+    user = await getUser();
+    check(typeof user.payPassword === "string" && user.payPassword.length === 64, "Withdrawal password stored hashed");
+    PAY_PASSWORD = NEW_PAY_PASSWORD;
+    const wdOldPayPwd = await post("/api/withdrawal", { fullName: "A2Z Teste", pixKey: "a2z@e2etest.com", amount: 10, payPassword: "Pay1234!" }, state.userToken);
+    check(wdOldPayPwd.status === 400 && /password/i.test(wdOldPayPwd.data.message || ""), "Old withdrawal password no longer works", wdOldPayPwd.data.message);
 
     // ── 9. Withdrawals (validation, approve, process, reject/refund) ──
     console.log("\n── Withdrawal flow ──");

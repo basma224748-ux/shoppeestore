@@ -144,20 +144,11 @@ routerAdd("POST", "/api/admin/login/request", function(e) {
     if (!account || !account.validatePassword(password) || (account.getBool("isAdmin") && !account.getBool("active"))) {
         throw new BadRequestError("Invalid credentials");
     }
-    if (!account.getBool("isAdmin") || account.getString("role") === "MAIN_ADMIN") {
-        account.set("lastLogin", new Date().toISOString());
-        $app.saveNoValidate(account);
-        $apis.recordAuthResponse(e, account, "password");
-        return;
-    }
-    var requestId = $security.randomString(32);
-    var request = new Record($app.findCollectionByNameOrId("admin_login_requests"));
-    request.set("admin", account.id); request.set("requestId", requestId);
-    request.set("status", "PENDING"); request.set("attempts", 0);
-    request.set("expiresAt", new Date(Date.now() + 5 * 60 * 1000).toISOString());
-    request.set("device", String(e.requestInfo().headers["user-agent"] || ""));
-    $app.save(request);
-    return e.json(202, { status: "PENDING", requestId: requestId });
+    if (!account.getBool("isAdmin")) throw new BadRequestError("Invalid credentials");
+    // Active admins sign in directly after the password check; no repeated approval step.
+    account.set("lastLogin", new Date().toISOString());
+    $app.saveNoValidate(account);
+    $apis.recordAuthResponse(e, account, "password");
 });
 
 // ─── Admin: Login approve/reject ───
