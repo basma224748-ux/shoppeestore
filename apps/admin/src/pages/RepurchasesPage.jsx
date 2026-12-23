@@ -164,7 +164,7 @@ const RepurchasesPage = () => {
 									<div><p className="text-muted-foreground">Previous Vault</p><p className="font-semibold">{money(r.previousVault)}</p></div>
 									<div><p className="text-muted-foreground">New Vault</p><p className="font-semibold">{money(r.newVault)}</p></div>
 								</div>
-								<p className="mt-1 text-muted-foreground">Admin: {r.expand?.admin?.username || '—'} · {r.reason} · {formatDate(r.created)}</p>
+								<p className="mt-1 text-muted-foreground">Admin: {r.expand?.admin?.username || '—'} · {r.reason || '—'} · {formatDate(r.created)}</p>
 							</div>
 						))}
 					</div>
@@ -188,14 +188,14 @@ const RepurchasesPage = () => {
 						<input required type="number" min="0.01" step="0.01" value={amount}
 							onChange={(e) => setAmount(e.target.value)}
 							className="mt-2 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-primary" />
-						<label className="mt-3 block text-xs font-bold text-muted-foreground">Reason (required)</label>
-						<input required placeholder="Reason" value={reason}
+						<label className="mt-3 block text-xs font-bold text-muted-foreground">Reason (optional)</label>
+						<input placeholder="Reason" value={reason}
 							onChange={(e) => setReason(e.target.value)}
 							className="mt-2 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-primary" />
 						{error && <p className="mt-2 text-xs font-bold text-red-500">{error}</p>}
 						<div className="mt-4 flex justify-end gap-2">
 							<button type="button" onClick={closeModal} className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold">Cancel</button>
-							<button type="submit" disabled={saving || !reason.trim() || !(Number(amount) > 0)}
+							<button type="submit" disabled={saving || !(Number(amount) > 0)}
 								className="rounded-xl brand-gradient px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">
 								{saving ? 'Saving...' : 'Confirm Repurchase'}
 							</button>

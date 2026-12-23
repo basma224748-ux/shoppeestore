@@ -198,7 +198,7 @@ routerAdd("POST", "/api/admin/repurchase", function(e) {
     var orderId = String(body.orderId || "");
     var amount = Number(body.amount);
     var reason = String(body.reason || "").trim();
-    if (!ownerId || !orderId || !Number.isFinite(amount) || amount <= 0 || !reason) throw new BadRequestError("All fields required");
+    if (!ownerId || !orderId || !Number.isFinite(amount) || amount <= 0) throw new BadRequestError("Customer, order and amount are required");
     var owner = null;
     try { owner = $app.findRecordById("users", ownerId); } catch(ex) { throw new BadRequestError("Customer not found"); }
     var order = null;

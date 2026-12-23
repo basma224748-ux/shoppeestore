@@ -538,7 +538,6 @@ async function main() {
         customerId: state.userId,
         orderId,
         amount: repAmount,
-        reason: "A2Z live test repurchase",
     }, state.adminToken);
     check(adminRep.status === 200 && round2(adminRep.data.newVault) === round2(vaultBeforeRep + repAmount), "Admin repurchase credited", `vault ${money(vaultBeforeRep)} → ${money(adminRep.data.newVault)}`);
 
